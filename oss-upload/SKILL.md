@@ -15,10 +15,12 @@ description: 把本地文件（如发布包、固件 zip）上传到阿里云 OS
 [oss-upload]
 profile = myproject
 dest = oss://<bucket>/firmware/myproject/
+public_url = https://<自定义域名>/firmware/myproject/
 ```
 
 - `profile`：ossutil 配置文件里的 `[profile myproject]`。
 - `dest`：必须以 `oss://` 开头，结尾缺 `/` 时脚本自动补。
+- `public_url`：可选。`dest` 对应的公开下载地址前缀，通常是 bucket 绑定的自定义域名加同一前缀。只在 bucket 或该前缀公开读时配。
 - 脚本从当前目录向上找，用找到的第一个。
 
 ## 用法
@@ -36,6 +38,8 @@ python <skill>/scripts/oss_upload.py presign <oss 路径或相对 dest 的路径
   - 先对所有文件查一遍是否已存在。已存在且没加 `--overwrite`，本次所有文件都不上传。
   - 上传后再查一次，核对大小；OSS 返回 CRC64 时也核对。
   - 最后每行输出一个完整 oss 路径。
+  - 配了 `public_url` 时，每个 oss 路径后面多一行公开下载链接。输出前先对链接发 HEAD 请求，要求返回 200、大小与本地一致，否则报错。覆盖已有对象后大小不一致，多半是 CDN 缓存了旧文件。
+  - 把下载链接告诉用户时用这一行，不要自己拼 `*.aliyuncs.com` 地址，也不要用签名链接代替。
 - `presign`：只输出 URL。有效期默认 7d，最长 7d。
 
 先跑 `check`，通过后再 `put`。同名对象已存在时，除非用户明确说要覆盖，否则不要加 `--overwrite`。

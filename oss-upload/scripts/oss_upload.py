@@ -23,6 +23,8 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import List, NamedTuple, Optional
 
@@ -54,6 +56,8 @@ class ProjectConfig(NamedTuple):
     path: Path
     profile: str
     dest: str
+    # 可选：dest 对应的公开下载地址前缀（如绑定的自定义域名），没配为 None。
+    public_url: Optional[str] = None
 
 
 # ─── 项目配置 ─────────────────────────────────────────────
@@ -104,7 +108,39 @@ def load_project_config(start: Optional[Path] = None) -> ProjectConfig:
         dest = normalize_dest(dest)
     except OssUploadError as exc:
         raise OssUploadError(f"{path}：{exc}") from exc
-    return ProjectConfig(path=path, profile=profile, dest=dest)
+    public_url = section.get("public_url", "").strip() or None
+    if public_url is not None:
+        if not public_url.startswith(("https://", "http://")):
+            raise OssUploadError(f"{path}：public_url 必须以 https:// 或 http:// 开头，当前是：{public_url!r}")
+        if not public_url.endswith("/"):
+            public_url += "/"
+    return ProjectConfig(path=path, profile=profile, dest=dest, public_url=public_url)
+
+
+def public_url_for(config: ProjectConfig, target: str) -> str:
+    """oss://bucket/<dest 前缀>/<相对路径> → <public_url>/<相对路径>。"""
+    return config.public_url + target[len(config.dest):]
+
+
+def verify_public_url(url: str, expected_size: int) -> None:
+    """对公开链接发 HEAD，要求 200 且 Content-Length 等于本地大小。"""
+    request = urllib.request.Request(url, method="HEAD")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            status = response.status
+            length = response.headers.get("Content-Length")
+    except urllib.error.HTTPError as exc:
+        raise OssUploadError(f"上传成功，但公开链接返回 HTTP {exc.code}：{url}")
+    except (urllib.error.URLError, OSError) as exc:
+        raise OssUploadError(f"上传成功，但公开链接访问失败：{url}（{exc}）")
+    if status != 200:
+        raise OssUploadError(f"上传成功，但公开链接返回 HTTP {status}：{url}")
+    if length is None or int(length) != expected_size:
+        # 覆盖已有对象时，CDN 可能还在返回旧文件。
+        raise OssUploadError(
+            f"上传成功，但公开链接的大小是 {length}，本地是 {expected_size}：{url}。"
+            "如果域名走 CDN，可能是缓存了旧文件，需要刷新 CDN 缓存。"
+        )
 
 
 # ─── ossutil 凭证配置文件：只读节名行 ─────────────────────
@@ -326,7 +362,8 @@ def cmd_check(_args: argparse.Namespace) -> int:
     config: Optional[ProjectConfig] = None
     try:
         config = load_project_config()
-        report(True, "项目配置", f"{config.path}（profile={config.profile}，dest={config.dest}）")
+        public = f"，public_url={config.public_url}" if config.public_url else ""
+        report(True, "项目配置", f"{config.path}（profile={config.profile}，dest={config.dest}{public}）")
     except OssUploadError as exc:
         report(False, "项目配置", str(exc))
 
@@ -406,8 +443,13 @@ def cmd_put(args: argparse.Namespace) -> int:
         if info.crc64 is None:
             log(f"注意：head-object 输出里没有 CRC64，{target} 只核对了大小")
 
-    for target in targets:
+    # 配了 public_url 时，每个对象输出两行：oss 路径、验证过的公开下载链接。
+    for path, target in zip(files, targets):
         print(target)
+        if config.public_url:
+            url = public_url_for(config, target)
+            verify_public_url(url, path.stat().st_size)
+            print(url)
     return 0
 
 

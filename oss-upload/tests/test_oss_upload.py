@@ -7,11 +7,13 @@
 没有匹配规则时返回 0 和空输出。每次调用的参数追加写进 FAKE_OSSUTIL_LOG。
 """
 
+import http.server
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -94,10 +96,31 @@ class OssUploadTest(unittest.TestCase):
     def set_rules(self, rules):
         self.rules.write_text(json.dumps(rules), encoding="utf-8")
 
-    def write_project(self, profile, dest):
-        (self.repo / ".oss-upload.ini").write_text(
-            f"[oss-upload]\nprofile = {profile}\ndest = {dest}\n", encoding="utf-8"
-        )
+    def write_project(self, profile, dest, public_url=None):
+        text = f"[oss-upload]\nprofile = {profile}\ndest = {dest}\n"
+        if public_url:
+            text += f"public_url = {public_url}\n"
+        (self.repo / ".oss-upload.ini").write_text(text, encoding="utf-8")
+
+    def start_http(self, length):
+        """本机 HTTP 服务：任何 HEAD 都返回 200 和指定的 Content-Length，记录请求路径。"""
+        seen = self.http_paths = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                seen.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Length", str(length))
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
 
     def make_file(self, name, content=b"hello\n"):
         path = self.repo / name
@@ -110,6 +133,8 @@ class OssUploadTest(unittest.TestCase):
         env["FAKE_OSSUTIL_LOG"] = str(self.log)
         env["FAKE_OSSUTIL_RULES"] = str(self.rules)
         env["OSSUTIL_CONFIG_FILE"] = str(self.ossutil_config)
+        # 测试里的公开链接指向本机服务，不能走代理。
+        env["NO_PROXY"] = env["no_proxy"] = "127.0.0.1,localhost"
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
             cwd=cwd or self.repo,
@@ -125,6 +150,38 @@ class OssUploadTest(unittest.TestCase):
 
     def calls_of(self, cmd):
         return [c for c in self.calls() if c[0] == cmd]
+
+    # --- 公开链接 ---
+
+    def test_public_url_printed_after_verify(self):
+        base = self.start_http(6)
+        self.write_project("myproject", "oss://bkt/firmware/myproject/", base + "/myproject")
+        f = self.make_file("a.bin")
+        self.set_rules([{"cmd": "api", "seq": [NOT_FOUND, stat_ok(6)]}])
+        r = self.run_script("put", str(f))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            r.stdout.splitlines(),
+            ["oss://bkt/firmware/myproject/a.bin", base + "/myproject/a.bin"],
+        )
+        self.assertEqual(self.http_paths, ["/myproject/a.bin"])
+
+    def test_public_url_size_mismatch_fails(self):
+        base = self.start_http(999)
+        self.write_project("myproject", "oss://bkt/firmware/myproject/", base + "/myproject/")
+        f = self.make_file("a.bin")
+        self.set_rules([{"cmd": "api", "seq": [NOT_FOUND, stat_ok(6)]}])
+        r = self.run_script("put", str(f))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("公开链接的大小是 999", r.stderr)
+
+    def test_public_url_must_be_http(self):
+        self.write_project("myproject", "oss://bkt/x/", "ftp://example/x/")
+        f = self.make_file("a.bin")
+        r = self.run_script("put", str(f))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("public_url", r.stderr)
+        self.assertEqual(self.calls(), [])
 
     # --- 目标路径 ---
 
