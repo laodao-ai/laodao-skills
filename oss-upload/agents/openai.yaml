@@ -1,0 +1,4 @@
+interface:
+  display_name: "OSS Upload"
+  short_description: "把本地文件上传到阿里云 OSS，并生成签名链接"
+  default_prompt: "Use $oss-upload to upload release files to the project's Aliyun OSS location."
