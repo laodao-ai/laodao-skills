@@ -1,4 +1,4 @@
 interface:
-  display_name: "下载 ChatGPT 共享对话"
-  short_description: "保存 ChatGPT 分享对话、原始消息和本地图片，并核对未恢复的图示"
-  default_prompt: "使用 $chatgpt-share-download 将这个 ChatGPT 分享链接归档到指定目录，并核对图片、图示和消息完整性。"
+  display_name: "归档 ChatGPT 对话"
+  short_description: "归档登录后可见的 ChatGPT 历史对话或分享对话"
+  default_prompt: "使用 $chatgpt-share-download 将这条 ChatGPT 对话归档到指定目录，并核对消息、图片、图示、附件和引用。"
