@@ -10,6 +10,7 @@
 | 分类 | Skill | 说明 |
 |------|-------|------|
 | 内容创作 | bilibili-research | B站搜索词调研与选题分析 |
+| 内容创作 | post-fetch | 下载小红书图文笔记的原图、正文、标签、互动数据和首屏评论 |
 | 内容创作 | video-fetch | 下载 B站/抖音/小红书/YouTube 视频，分离音频，获取平台字幕，并在本机转写逐句字幕与口播稿 |
 | 内容创作 | x-research | X/Twitter 调研 |
 | 内容创作 | youtube-research | YouTube 调研 |
