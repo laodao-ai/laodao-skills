@@ -1,4 +1,3 @@
-// 改自 sdflow 评审页的批注实现。
 // 由 stamp-page.py --annotate 内联进页面。源码里不能出现脚本结束标签和 HTML 注释开头，否则会截断页面。
 (function () {
   'use strict';

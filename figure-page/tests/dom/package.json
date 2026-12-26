@@ -1,5 +1,4 @@
 {
-  "//": "改自 sdflow 评审页的 DOM 测试。",
   "name": "figure-page-dom-tests",
   "private": true,
   "description": "figure-page 注入段的真浏览器冒烟测试。Playwright 只用于测试。",

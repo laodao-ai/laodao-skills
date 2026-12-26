@@ -1,4 +1,3 @@
-# 改自 sdflow 评审页的测试写法。
 """stamp-page.py 的行为。只经命令行测。"""
 import json
 import os

@@ -1,5 +1,4 @@
 'use strict';
-// 改自 sdflow 评审页的 DOM 测试。
 // 用 stamp-page.py 产出真实页面，在浏览器里以 file:// 打开。不访问网络。
 // 运行：node --test figure-page/tests/dom/figure_page_dom.test.js
 // 找不到 Playwright 或浏览器起不来时跳过并说明。可用 NODE_PATH 指向别处已装的 node_modules。

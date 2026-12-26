@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# figure-page 新写的检查脚本。版本和数据块的读法复用 stamp-page.py，
-# 后者改自 sdflow 评审页的批注实现。
 """check-page.py — 单文件 HTML 页面的静态检查，只读，不起浏览器。
 
 用法：

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# 改自 sdflow 评审页的批注实现。
 """record-disposition.py — 把一批意见的处置追加进意见文件。
 
 用法（路径和处置都来自粘贴或模型，经 stdin 传入，不进命令行）：

@@ -1,4 +1,3 @@
-# 改自 sdflow 评审页的测试包装。
 """把两组 node 测试接进 unittest，一条命令跑全。缺 node 或 Playwright 时跳过并说明。"""
 import os
 import shutil

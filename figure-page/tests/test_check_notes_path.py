@@ -1,4 +1,3 @@
-# 改自 sdflow 评审页的批注测试。
 """check-notes-path.py 的行为。只经命令行测。"""
 import os
 import sys

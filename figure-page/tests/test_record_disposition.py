@@ -1,4 +1,3 @@
-# 改自 sdflow 评审页的批注测试。
 """record-disposition.py 的行为。只经命令行测。"""
 import json
 import sys

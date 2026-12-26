@@ -1,5 +1,4 @@
 'use strict';
-// 改自 sdflow 评审页的纯函数测试。
 // 直接 require 注入页面的那份 annotate.js，不另存拷贝。
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# 改自 sdflow 评审页的批注实现。
 """check-notes-path.py — 判定粘回文本里的意见文件路径能不能写。
 
 用法：
