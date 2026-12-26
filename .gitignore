@@ -12,6 +12,9 @@ desktop.ini
 # Node
 node_modules/
 
+# Python 字节码缓存。skill 运行时会在自己的目录里生成，不忽略会挡住 laodao-upgrade
+__pycache__/
+
 # Skill 优化/eval 运行时 scratch（skill-creator 生成）
 *-workspace/
 
