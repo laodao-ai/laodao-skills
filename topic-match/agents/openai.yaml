@@ -1,0 +1,4 @@
+interface:
+  display_name: "短视频选题匹配"
+  short_description: "从指定资料、项目记录和 Skill 中筛选可演示的工程短视频选题"
+  default_prompt: "用 $topic-match 根据我提供的来源，核对项目记录和 Skill，推荐适合老刀AI工程的短视频，附原始出处、可演示的变化和待验证之处。"

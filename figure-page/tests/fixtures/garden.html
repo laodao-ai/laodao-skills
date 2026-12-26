@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- 原创样例页：固定左侧目录、折叠区、内联 SVG、容器查询、窄屏布局。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阳台菜园改造方案</title>
+<style>
+body { margin: 0; font: 16px/1.7 system-ui, sans-serif; color: #222; }
+nav { position: fixed; top: 0; left: 0; width: 200px; height: 100vh; background: #f3f5ee; }
+main { margin-left: 200px; padding: 24px; max-width: 720px; container-type: inline-size; }
+.legend { display: flex; gap: 40px; }
+.spacer { height: 1600px; }
+/* 故意写得很宽的规则，用来检验批注界面不受影响 */
+button { font-size: 40px !important; background: red; }
+* { letter-spacing: normal; }
+@container (max-width: 400px) { .legend { flex-direction: column; gap: 4px; } }
+@media (max-width: 700px) { nav { position: static; width: auto; height: auto; } main { margin-left: 0; } }
+</style>
+</head>
+<body>
+<nav><a href="#goal">目标</a> <a href="#water">浇水</a> <a href="#check">检查</a></nav>
+<main>
+<h1>阳台菜园改造方案</h1>
+<p class="status">状态：待确认。<span data-fp-version>版本未填</span></p>
+<section id="goal" data-src="plan.md#一、目标">
+<h2>目标</h2>
+<p>三个月内种出够两个人吃的<strong>叶菜</strong>，先从生菜和小白菜开始。</p>
+</section>
+<section id="water" data-src="plan.md#二、浇水安排">
+<h2>浇水安排</h2>
+<p class="legend">早晚各浇一次</p>
+<svg viewBox="0 0 200 40" width="200" height="40" role="img" aria-label="水桶到花盆">
+<title>水桶到花盆</title>
+<text x="10" y="25">水桶滴灌</text>
+</svg>
+<details class="opened" open><summary>高温天的做法</summary>
+<p>气温超过三十度时加浇一次。</p>
+</details>
+</section>
+<div class="spacer"></div>
+<section id="check" data-src="plan.md#三、检查内容">
+<h2>检查内容</h2>
+<details class="closed"><summary>每周的检查</summary>
+<p>每周日看一遍叶片背面有没有虫。</p>
+</details>
+</section>
+<p data-no-annotate>这一段不接受批注。</p>
+</main>
+</body>
+</html>

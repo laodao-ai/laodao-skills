@@ -11,6 +11,8 @@
 |------|-------|------|
 | 内容创作 | bilibili-research | B站搜索词调研与选题分析 |
 | 内容创作 | post-fetch | 下载小红书图文笔记的原图、正文、标签、互动数据和首屏评论 |
+| 内容创作 | topic-research | 从 B 站、V2EX、抖音、小红书、知乎和掘金收集开发者经历，核对来源，按独立作者统计问题 |
+| 内容创作 | topic-match | 从指定报告、链接或项目资料出发，核对项目记录和 Skill，推荐可演示的短视频选题并标明出处 |
 | 内容创作 | video-fetch | 下载 B站/抖音/小红书/YouTube 视频，分离音频，获取平台字幕，并在本机转写逐句字幕与口播稿 |
 | 内容创作 | x-research | X/Twitter 调研 |
 | 内容创作 | youtube-research | YouTube 调研 |
@@ -24,6 +26,7 @@
 | 文档转换 | docx2md | Word 转 Markdown |
 | 文档转换 | pdf2md | PDF 转 Markdown |
 | 文档转换 | xlsx2md | Excel 转 CSV |
+| 文档审阅 | figure-page | 把文档做成给作者审阅的单文件 HTML 图示页，登记原文和页面的版本，可选加划选批注 |
 | 元工具 | laodao-upgrade | 升级并同步配置 laodao-skills |
 | 元工具 | matt-pocock-upgrade | 管理 Matt Pocock skills 的源码、安装副本、备份及 Claude 符号链接 |
 | 元工具 | claude-upgrade | 绕过官方脚本下载并安装 Claude Code 原生二进制 |

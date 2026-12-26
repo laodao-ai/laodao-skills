@@ -1,0 +1,14 @@
+/* figure-page 新写的样式：页尾版本信息。由 stamp-page.py 注入，不管加没加批注都有。 */
+/* 先退回浏览器默认样式，页面给 p、ul、details 写的规则才不会改到这里。字体和颜色仍随页面。 */
+.fpa-version, .fpa-version * { all: revert; }
+.fpa-version {
+  display: block; box-sizing: border-box; margin: 24px 0 0; padding: 12px 16px;
+  font-size: 13px; line-height: 1.6; text-align: left; overflow-wrap: anywhere;
+  /* 页面的 body 是网格时占满一行，不挤进某一列。 */
+  grid-column: 1 / -1;
+}
+.fpa-version .fpa-version-line { margin: 0; }
+.fpa-version .fpa-log { margin: 4px 0 0; }
+.fpa-version .fpa-log summary { cursor: pointer; }
+.fpa-version .fpa-log ul { margin: 4px 0 0; padding: 0 0 0 20px; }
+.fpa-version .fpa-log li { margin: 0 0 6px; }

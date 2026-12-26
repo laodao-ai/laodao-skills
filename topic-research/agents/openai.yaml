@@ -1,0 +1,4 @@
+interface:
+  display_name: "开发者问题调研"
+  short_description: "从国内社区采集开发者亲历，核实原帖和评论，按独立作者统计问题"
+  default_prompt: "用 $topic-research 调研最近一个月开发者使用 AI 编程遇到的问题，交付可复查的样本、问题排名和渠道缺口。"

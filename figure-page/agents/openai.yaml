@@ -1,0 +1,4 @@
+interface:
+  display_name: "做审阅图示页"
+  short_description: "把文档做成给作者审阅的单文件 HTML 图示页，登记原文和页面的版本，可选加划选批注"
+  default_prompt: "使用 $figure-page 把这份文档做成图示页，登记版本，最后报告页面路径、版本和没验证的地方。"

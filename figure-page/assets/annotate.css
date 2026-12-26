@@ -1,0 +1,91 @@
+/* 改自 sdflow 评审页的批注样式。 */
+/* 同一份样式用在两处：正文高亮作用于页面；其余只作用于批注界面的 Shadow DOM，由 annotate.js 复制进去。 */
+
+/* ── 正文高亮。用 CSS 自定义高亮，不往正文里插元素。颜色成对写，深色页面上也看得清 ── */
+@media screen {
+  ::highlight(fpa-note) { background-color: #ffe58a; color: #1f2328; text-decoration: underline 2px #9a3412; }
+  ::highlight(fpa-saved) { background-color: #d3ebe6; color: #1f2328; text-decoration: underline 2px dashed #0b5c63; }
+  ::highlight(fpa-flash) { background-color: #ffb83d; color: #1f2328; }
+}
+
+/* ── 批注界面 ── */
+/* 页面写的通配规则会命中宿主元素，这里要用 !important 才压得住。 */
+:host {
+  all: initial !important;
+  position: fixed !important; top: 0 !important; left: 0 !important; z-index: 2147483000 !important;
+  color-scheme: light !important;
+}
+@media print { :host { display: none !important; } }
+
+/* 不写裸的 *：这份样式也在页面里生效，会改到正文。 */
+.fpa-ui, .fpa-ui * { box-sizing: border-box; }
+.fpa-ui {
+  color: #1f2328;
+  font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.fpa-ui [hidden] { display: none !important; }
+.fpa-ui :focus-visible { outline: 2px solid #0b5c63; outline-offset: 2px; }
+.fpa-ui button { font: inherit; cursor: pointer; }
+
+.fpa-toggle {
+  position: fixed; right: 16px; bottom: 16px; padding: 8px 14px;
+  background: #0b5c63; color: #fff; border: 1px solid #fff; border-radius: 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+}
+.fpa-annotate {
+  position: fixed; padding: 6px 14px; background: #0b5c63; color: #fff; border: 1px solid #fff; border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3); touch-action: manipulation;
+}
+
+.fpa-drawer {
+  position: fixed; right: 16px; bottom: 16px; width: 360px; max-height: min(70vh, 640px);
+  display: flex; flex-direction: column; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .3);
+}
+.fpa-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 0; }
+.fpa-drawer h2, .fpa-panel h2 { margin: 0; font-size: 16px; line-height: 1.4; }
+.fpa-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-bottom: 1px solid #d0d7de; }
+.fpa-scroll { overflow: auto; overscroll-behavior: contain; padding: 10px 14px; }
+.fpa-hint { margin: 0 0 8px; color: #59636e; font-size: 13px; }
+.fpa-hint:empty { margin: 0; }
+@media (max-width: 600px) {
+  .fpa-drawer { left: 0; right: 0; bottom: 0; width: auto; max-height: 70vh; border-radius: 8px 8px 0 0; }
+}
+
+.fpa-btn { padding: 4px 10px; background: #fff; color: #1f2328; border: 1px solid #d0d7de; border-radius: 4px; font-size: 13px; }
+.fpa-ui button.fpa-btn { font-size: 13px; }
+.fpa-btn.fpa-primary { background: #0b5c63; color: #fff; border-color: #0b5c63; }
+.fpa-btn:disabled { background: #f6f8fa; color: #6e7781; border-color: #d0d7de; cursor: not-allowed; }
+
+.fpa-list { list-style: none; margin: 0; padding: 0; }
+.fpa-item { margin: 0 0 8px; padding: 8px 10px; background: #fff; border: 1px solid #d0d7de; border-radius: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.fpa-item.fpa-saved { border: 1px dashed #0b5c63; }
+.fpa-item-head { color: #59636e; font-size: 12px; }
+.fpa-badge { display: inline-block; margin-left: 6px; padding: 0 6px; background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 3px; }
+.fpa-quote { margin: 4px 0; padding-left: 8px; border-left: 3px solid #ffe58a; color: #59636e; white-space: pre-wrap; max-height: 80px; overflow: auto; }
+.fpa-comment { white-space: pre-wrap; }
+.fpa-disposition { margin-top: 4px; color: #0b5c63; white-space: pre-wrap; }
+.fpa-item-actions { display: flex; gap: 6px; margin-top: 6px; }
+.fpa-group > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+.fpa-overlay {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; padding: 16px; background: rgba(31, 35, 40, .45);
+  display: flex; align-items: center; justify-content: center;
+}
+.fpa-panel { width: min(640px, 100%); max-height: 90vh; overflow: auto; padding: 16px 20px; background: #fff; border-radius: 6px; }
+.fpa-panel .fpa-quote { margin: 8px 0; }
+.fpa-panel textarea {
+  display: block; width: 100%; padding: 8px; resize: vertical; background: #fff; color: #1f2328;
+  /* 16px：再小的话 iOS 会在输入时自动放大页面。 */
+  border: 1px solid #8c959f; border-radius: 4px; font: inherit; font-size: 16px;
+}
+.fpa-panel .fpa-copy-text { font-size: 13px; }
+.fpa-error { margin: 6px 0 0; color: #8a1c1c; }
+.fpa-panel-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.fpa-panel .fpa-hint { margin: 6px 0 10px; }
+
+.fpa-notices { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.fpa-notice {
+  display: flex; align-items: center; gap: 10px; padding: 6px 12px; pointer-events: auto;
+  background: #fff4d6; color: #6b4e00; border: 1px solid #d4a72c; border-radius: 4px;
+}
