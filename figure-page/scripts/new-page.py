@@ -33,7 +33,7 @@ TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <main>
-<!-- 从这里开始写。首屏用 <header class="hero">，下面每一节用 <section id="…">。左侧目录按各节的标题和图题自动生成。 -->
+<!-- 从这里开始写。首屏用 <header class="hero">，下面每一节用 <section id="…">。左侧目录按各节的标题和节里的 <h3> 内容小标题自动生成。 -->
 </main>
 <script>
 %(js)s</script>

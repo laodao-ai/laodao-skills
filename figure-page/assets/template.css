@@ -56,16 +56,18 @@ main > footer { margin-top: 120px; padding: 28px 0 72px; border-top: 2px solid v
 .toc { display: none; }
 .toc-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 16px 4px 10px 16px; background: #fff; }
 .toc-head b { font-size: 16px; font-weight: 600; }
-/* 目录里的一节，和它下面的图题。只有当前节展开图题。 */
-.toc-list, .toc-figures { list-style: none; padding: 0; }
+/* 目录里的一节，和它下面的内容小标题。只有当前节展开小标题。 */
+.toc-list, .toc-subs { list-style: none; padding: 0; }
 .toc-list a { display: flex; gap: 8px; padding: 5px 10px 5px 13px; border-left: 3px solid transparent; font-size: 15px; line-height: 1.5; color: var(--ink); text-decoration: none; }
 .toc-list a:hover { background: var(--grey-soft); }
 .toc-number { flex: none; width: 1em; text-align: center; color: var(--blue-text); font-weight: 600; }
-.toc-figures { display: none; margin-bottom: 6px; }
-.toc-list .toc-figures a { padding: 4px 10px 4px 26px; font-size: 14px; color: var(--muted); }
+/* 标题最多占两行，多出来的截断。 */
+.toc-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
+.toc-subs { display: none; margin-bottom: 6px; }
+.toc-list .toc-subs a { padding: 4px 10px 4px 26px; font-size: 14px; color: var(--muted); }
 .toc-list > .current > a { border-left-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
-.toc-list > .current > .toc-figures { display: block; }
-.toc-list .toc-figures a[aria-current] { color: var(--blue-text); font-weight: 600; }
+.toc-list > .current > .toc-subs { display: block; }
+.toc-list .toc-subs a[aria-current] { color: var(--blue-text); font-weight: 600; }
 /* 「细节全部展开 / 收起」按钮。 */
 .toggle-details { padding: 4px 10px; background: #fff; border: 1px solid var(--line); border-radius: 6px; color: var(--blue-text); font: inherit; font-size: 14px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
 .toggle-details:hover { background: var(--blue-soft); }
@@ -115,7 +117,7 @@ a.tally:hover { background: var(--grey); }
 
 /* ── 图 ── */
 
-/* 图题：编号和题目直接写，副题放进 .subtitle。目录只取编号和题目。 */
+/* 图题：编号和题目直接写，副题放进 .subtitle。图题不进目录。 */
 figure { margin-top: 36px; }
 figure + figure { margin-top: 72px; }
 figcaption { font-size: 21px; font-weight: 600; line-height: 1.5; }
@@ -189,11 +191,15 @@ a.node:focus-visible, a.frame-foot:focus-visible { outline-offset: -4px; }
 
 /* ── 文字和表格 ── */
 
-/* 并排的几栏短句：每栏一个 <div>，里面是 h3 和列表。第一栏的线是蓝色。 */
+/* 内容小节：在一节里直接写 <h3>，下面跟段落、列表或图。小标题会进目录，里面的 <small> 和 .tag 不进。 */
+main > section > h3 { margin-top: 56px; }
+main > section > :is(p, ul, ol):not([class]) { margin-top: 12px; max-width: 50em; }
+h3 small { margin-left: 10px; font-size: 15px; font-weight: 400; color: var(--muted); }
+
+/* 并排的几栏短句：每栏一个 <div>，里面是 h3 和列表。第一栏的线是蓝色。栏里的 h3 不进目录。 */
 .columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 36px; margin-top: 22px; }
 .columns > div { padding-top: 10px; border-top: 3px solid var(--line); }
 .columns > div:first-child { border-color: var(--blue); }
-.columns h3 small { margin-left: 10px; font-size: 15px; font-weight: 400; color: var(--muted); }
 .columns ul { margin-top: 6px; padding-left: 1.1em; line-height: 1.7; }
 .columns li + li { margin-top: 5px; }
 figure + .columns { margin-top: 40px; }
@@ -219,6 +225,7 @@ td:first-child { min-width: 7.5em; font-weight: 600; }
 .more summary small { margin-left: 10px; font-size: 15px; font-weight: 400; color: var(--muted); }
 .more-body { padding: 0 0 30px 34px; }
 .more-body > * + * { margin-top: 12px; }
+.more-body > * + h3 { margin-top: 32px; }
 .more-body > p, .more-body > ul, .more-body > ol { max-width: 50em; }
 
 /* ── 窄屏 ── */

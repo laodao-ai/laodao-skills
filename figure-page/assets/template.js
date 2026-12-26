@@ -22,11 +22,20 @@
     return el.id;
   }
 
-  // 图题去掉副题，只留编号和题目。
-  function captionText(caption) {
-    const copy = caption.cloneNode(true);
-    copy.querySelectorAll('.subtitle').forEach(function (el) { el.remove(); });
-    return copy.textContent.trim();
+  // 小标题里的 <small> 副题和 .tag 标签不进目录。
+  function subheadingText(heading) {
+    const copy = heading.cloneNode(true);
+    copy.querySelectorAll('small, .tag').forEach(function (el) { el.remove(); });
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  // 一节里的内容小标题。图里和并排小栏里的 h3 只是那一格的名字，不算。
+  function readSubheadings(section) {
+    return Array.from(section.querySelectorAll('h3')).filter(function (heading) {
+      return !heading.closest('figure, .columns') && subheadingText(heading);
+    }).map(function (heading) {
+      return { el: heading, id: ensureId(heading, 'heading-'), title: subheadingText(heading) };
+    });
   }
 
   // <main> 下面带标题的 <header> 和 <section> 各算一节。
@@ -36,17 +45,12 @@
       const heading = el.matches('header, section') && el.querySelector('h1, h2');
       if (!heading) return;
       const number = el.querySelector('.section-head .number');
-      const figures = Array.from(el.querySelectorAll('figure')).filter(function (figure) {
-        return figure.querySelector('figcaption');
-      });
       sections.push({
         el: el,
         id: ensureId(el, 'section-'),
         title: heading.textContent.trim(),
         number: number ? number.textContent.trim() : '',
-        figures: figures.map(function (figure) {
-          return { el: figure, id: ensureId(figure, 'figure-'), title: captionText(figure.querySelector('figcaption')) };
-        }),
+        subs: readSubheadings(el),
       });
     });
     return sections;
@@ -56,7 +60,9 @@
     const a = element('a');
     a.href = '#' + id;
     if (number) a.appendChild(element('span', 'toc-number', number));
-    a.appendChild(element('span', '', title));
+    a.appendChild(element('span', 'toc-title', title));
+    // 长标题在目录里会截断，悬停时看全文。
+    a.title = title;
     return a;
   }
 
@@ -67,14 +73,14 @@
     sections.forEach(function (section) {
       const item = element('li');
       item.appendChild(link(section.id, section.number, section.title));
-      if (section.figures.length) {
-        const figures = element('ol', 'toc-figures');
-        section.figures.forEach(function (figure) {
+      if (section.subs.length) {
+        const subs = element('ol', 'toc-subs');
+        section.subs.forEach(function (sub) {
           const row = element('li');
-          row.appendChild(link(figure.id, '', figure.title));
-          figures.appendChild(row);
+          row.appendChild(link(sub.id, '', sub.title));
+          subs.appendChild(row);
         });
-        item.appendChild(figures);
+        item.appendChild(subs);
       }
       list.appendChild(item);
     });
@@ -130,34 +136,39 @@
       updateButtons();
     });
   });
-  // 读者单独开合某一个时，按钮上的字也要跟着变。
-  details.forEach(function (el) { el.addEventListener('toggle', updateButtons); });
+  // 读者单独开合某一个时，按钮上的字要跟着变，各小节的位置也变了。
+  details.forEach(function (el) {
+    el.addEventListener('toggle', function () { updateButtons(); requestMark(); });
+  });
   updateButtons();
 
   // ── 当前节高亮 ──
   let marked = '';
   let waiting = false;
+  // 刚从目录里点的那一项，读者自己滚动之前都高亮它。
+  // 小节很短或者靠近页尾时，按位置会算到别的小节。
+  let picked = null;
 
-  // 顶边已经越过 y 的最后一个；都没越过就是 null。
+  // 顶边已经越过 y 的最后一个；都没越过就是 null。收起的折叠区里的不算。
   function lastAbove(items, y) {
     let found = null;
     items.forEach(function (item) {
-      if (item.el.getBoundingClientRect().top <= y) found = item;
+      if (item.el.checkVisibility() && item.el.getBoundingClientRect().top <= y) found = item;
     });
     return found;
   }
 
   function markCurrent() {
     waiting = false;
-    const y = Math.min(window.innerHeight * 0.3, 160);
-    let section = lastAbove(sections, y) || sections[0];
-    // 最后一节可能很短，顶边到不了 y，滚到底就算到了。
+    // 页尾的节和小节可能很短，顶边到不了上面那条线，滚到底就算到了最后一个。
     const page = document.documentElement;
     const canScroll = page.scrollHeight > window.innerHeight;
-    if (canScroll && window.scrollY + window.innerHeight >= page.scrollHeight - 2) section = sections[sections.length - 1];
-    const figure = lastAbove(section.figures, y);
+    const atBottom = canScroll && window.scrollY + window.innerHeight >= page.scrollHeight - 2;
+    const y = atBottom ? window.innerHeight : Math.min(window.innerHeight * 0.3, 160);
+    const section = picked ? picked.section : lastAbove(sections, y) || sections[0];
+    const sub = picked ? picked.sub : lastAbove(section.subs, y);
 
-    const key = section.id + '/' + (figure ? figure.id : '');
+    const key = section.id + '/' + (sub ? sub.id : '');
     if (key === marked) return;
     marked = key;
     barSection.textContent = (section.number + ' ' + section.title).trim();
@@ -167,19 +178,21 @@
       });
       list.querySelectorAll('a').forEach(function (a) {
         const id = a.getAttribute('href').slice(1);
-        if (id === section.id || (figure && id === figure.id)) a.setAttribute('aria-current', 'true');
+        if (id === section.id || (sub && id === sub.id)) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');
       });
     });
-    keepInView(side.querySelector('.current'));
+    keepInView(side);
   }
 
-  // 目录可能比屏幕高，保证高亮的那一项看得见。
-  function keepInView(item) {
-    const height = side.clientHeight;
+  // 目录可能比屏幕高，保证高亮的那一项看得见。小节和它所在的节都高亮时，看小节。
+  function keepInView(scroller) {
+    const height = scroller.clientHeight;
     if (!height) return;
+    const item = Array.from(scroller.querySelectorAll('a[aria-current]')).pop();
     const box = item.getBoundingClientRect();
-    if (box.top < 60 || box.bottom > height - 20) side.scrollTop += box.top - height * 0.35;
+    const top = box.top - scroller.getBoundingClientRect().top;
+    if (top < 60 || top + box.height > height - 20) scroller.scrollTop += top - height * 0.35;
   }
 
   function requestMark() {
@@ -189,10 +202,34 @@
   }
   window.addEventListener('scroll', requestMark, { passive: true });
   window.addEventListener('resize', requestMark);
+  ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(function (type) {
+    window.addEventListener(type, function () { picked = null; }, { passive: true });
+  });
   markCurrent();
 
-  // 顶部条的目录：选好一项就合上。
-  menu.addEventListener('click', function (event) {
-    if (event.target.closest('a')) menu.open = false;
+  // ── 点目录 ──
+  // 目标在收起的折叠区里时先展开，浏览器随后才跳得过去。
+  function openFolds(el) {
+    for (let fold = el.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
+  }
+
+  function onPick(event) {
+    const a = event.target.closest('.toc-list a');
+    if (!a) return;
+    const id = a.getAttribute('href').slice(1);
+    sections.forEach(function (section) {
+      if (section.id === id) picked = { section: section, sub: null };
+      section.subs.forEach(function (sub) {
+        if (sub.id === id) picked = { section: section, sub: sub };
+      });
+    });
+    openFolds(document.getElementById(id));
+    menu.open = false;
+    requestMark();
+  }
+  side.addEventListener('click', onPick);
+  bar.addEventListener('click', onPick);
+  menu.addEventListener('toggle', function () {
+    if (menu.open) keepInView(menu.querySelector('nav'));
   });
 })();

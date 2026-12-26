@@ -361,6 +361,126 @@ function script(name, args, cwd, input) {
     }
   });
 
+  // ── 模板的目录 ──
+  // 用 new-page.py 起一页，把 body 写进 <main>。
+  function makeTemplatePage(body) {
+    const file = path.join(tmp, 'template' + (count += 1) + '.html');
+    script('new-page.py', [file, '--title', '目录'], tmp);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf-8').replace('</main>', () => body + '\n</main>'));
+    return pathToFileURL(file).href;
+  }
+  const tall = '<p style="height:700px">正文</p>';
+  const LONG = '这是一个很长的小标题，'.repeat(8) + 'and_a_very_long_identifier_without_any_break_points';
+  const OUTLINE = '<header class="hero"><h1>总览</h1><figure><figcaption>图一</figcaption><h3>图里的栏</h3></figure>' + tall + '</header>' +
+    '<section id="a"><h2>第一节</h2><figure id="fig"><figcaption>图二</figcaption><div><h3>图里的栏</h3></div></figure>' +
+    '<h3 id="direct">直接写的<small>副题</small></h3>' + tall +
+    '<div class="item"><h3><span class="tag">标签</span> 包在 <code>div</code> 里的</h3></div>' + tall +
+    '<div class="columns"><div><h3>栏名</h3></div><div><h3>栏名</h3></div></div><h4>四级标题</h4>' +
+    '<details id="outer"><summary>外层</summary><details id="inner"><summary>内层</summary>' + tall + '<h3 id="folded">折叠区里的</h3><p>细节</p></details></details></section>' +
+    '<section id="b"><h2>第二节</h2>' + Array.from({ length: 16 }, (_, i) => '<h3 id="s' + i + '" style="overflow-wrap:anywhere">' + (i === 3 ? LONG : '小节 ' + i) + '</h3><p>一句。</p>').join('') + '</section>' +
+    '<section id="c"><h2>没有小节的一节</h2>' + tall + '</section>';
+  const outline = (page, root) => page.evaluate((selector) => [...document.querySelectorAll(selector + ' .toc-list > li')].map((li) =>
+    [li.querySelector('.toc-title').textContent, [...li.querySelectorAll('.toc-subs .toc-title')].map((el) => el.textContent)]), root);
+  const current = (page, root) => page.evaluate((selector) =>
+    [...document.querySelectorAll(selector + ' a[aria-current]')].map((a) => a.getAttribute('href')), root);
+  const waitCurrent = (page, root, hrefs) => page.waitForFunction(([selector, expected]) =>
+    [...document.querySelectorAll(selector + ' a[aria-current]')].map((a) => a.getAttribute('href')).join() === expected, [root, hrefs.join()]);
+  // 平滑滚动停下来以后，目标的顶边在屏幕里的位置。
+  const settledTop = (page, selector) => page.evaluate(async (s) => {
+    let last = NaN, same = 0;
+    while (same < 10) {
+      await new Promise(requestAnimationFrame);
+      same = scrollY === last ? same + 1 : 0;
+      last = scrollY;
+    }
+    return document.querySelector(s).getBoundingClientRect().top;
+  }, selector);
+
+  browserTest('目录：二级是节里的内容小标题，图题、图里和并排小栏里的 h3 不收', async (open) => {
+    const page = await open(makeTemplatePage(OUTLINE), { width: 1440 });
+    const expected = [['总览', []], ['第一节', ['直接写的', '包在 div 里的', '折叠区里的']],
+      ['第二节', Array.from({ length: 16 }, (_, i) => (i === 3 ? LONG : '小节 ' + i))], ['没有小节的一节', []]];
+    assert.deepEqual(await outline(page, '.toc'), expected);
+    assert.deepEqual(await outline(page, '.topbar'), expected);
+  });
+
+  browserTest('目录：点收起的折叠区里的小标题，逐层展开并跳到', async (open) => {
+    const url = makeTemplatePage(OUTLINE);
+    for (const [width, root] of [[1440, '.toc'], [390, '.topbar']]) {
+      const page = await open(url, { width });
+      await page.evaluate(() => document.querySelector('#direct').scrollIntoView({ behavior: 'instant' }));
+      await waitCurrent(page, root, ['#a', '#direct']);
+      if (root === '.topbar') await page.locator('.topbar summary').click();
+      await page.locator(root + ' a[href="#folded"]').click();
+      assert.deepEqual(await page.evaluate(() => ['outer', 'inner'].map((id) => document.getElementById(id).open)), [true, true]);
+      const top = await settledTop(page, '#folded');
+      assert.ok(top >= 0 && top < 100, width + ': ' + top);
+      assert.deepEqual(await current(page, root), ['#a', '#folded']);
+      if (root === '.topbar') assert.equal(await page.evaluate(() => document.querySelector('.topbar details').open), false);
+    }
+  });
+
+  browserTest('目录：滚动时高亮当前节和当前小节，收起的小节不算', async (open) => {
+    const page = await open(makeTemplatePage(OUTLINE), { width: 1440 });
+    await waitCurrent(page, '.toc', ['#section-1']);
+    await page.evaluate(() => document.querySelector('.item h3').scrollIntoView({ behavior: 'instant' }));
+    await waitCurrent(page, '.toc', ['#a', '#heading-1']);
+    // 折叠区的标题已经越过去了，里面的小节没展开，不能算当前。
+    await page.evaluate(() => document.querySelector('#outer').scrollIntoView({ behavior: 'instant' }));
+    await page.waitForTimeout(100);
+    assert.deepEqual(await current(page, '.toc'), ['#a', '#heading-1']);
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await waitCurrent(page, '.toc', ['#c']);
+  });
+
+  browserTest('目录：很短的小节点了就高亮它，自己滚动后再按位置算', async (open) => {
+    const page = await open(makeTemplatePage(OUTLINE), { width: 1440 });
+    await page.locator('.toc a[href="#b"]').click();
+    for (const id of ['s5', 's15']) {
+      await page.locator('.toc a[href="#' + id + '"]').click();
+      const top = await settledTop(page, '#' + id);
+      assert.ok(top >= 0 && top < 800, id + ': ' + top);
+      assert.deepEqual(await current(page, '.toc'), ['#b', '#' + id]);
+    }
+    await page.mouse.move(800, 400);
+    await page.mouse.wheel(0, -20000);
+    await waitCurrent(page, '.toc', ['#section-1']);
+  });
+
+  browserTest('目录：小节多、标题长时不撑宽，长标题最多两行，高亮项看得见', async (open) => {
+    const url = makeTemplatePage(OUTLINE);
+    for (const [width, root] of [[1440, '.toc'], [390, '.topbar nav']]) {
+      const page = await open(url, { width });
+      await page.evaluate(() => document.querySelector('#s12').scrollIntoView({ behavior: 'instant' }));
+      await page.waitForFunction(() => document.querySelector('.toc a[href="#b"]').hasAttribute('aria-current'));
+      if (width === 390) await page.locator('.topbar summary').click();
+      await page.waitForTimeout(100);
+      const box = await page.evaluate((selector) => {
+        const scroller = document.querySelector(selector);
+        const long = scroller.querySelector('a[href="#s3"]');
+        const outer = scroller.getBoundingClientRect();
+        const active = [...scroller.querySelectorAll('a[aria-current]')].pop().getBoundingClientRect();
+        const title = long.querySelector('.toc-title');
+        return { fits: scroller.scrollWidth <= scroller.clientWidth, page: document.documentElement.scrollWidth <= innerWidth,
+          lines: Math.round(title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight)),
+          full: long.title, visible: active.top >= outer.top && active.bottom <= outer.bottom };
+      }, root);
+      assert.deepEqual(box, { fits: true, page: true, lines: 2, full: LONG, visible: true }, String(width));
+    }
+  });
+
+  browserTest('样例页：目录是内容提纲，1440 和 390 宽都不横向溢出', async (open) => {
+    const url = pathToFileURL(path.join(SKILL, 'assets', 'sample.html')).href;
+    for (const [width, root, hidden] of [[1440, '.toc', '.topbar'], [390, '.topbar', '.toc']]) {
+      const page = await open(url, { width });
+      assert.ok(await page.locator(root).isVisible());
+      assert.ok(await page.locator(hidden).isHidden());
+      assert.deepEqual(await outline(page, root), [['三号楼图书角', []], ['做书架', []], ['编号上架', []],
+        ['借和还', ['超期了怎么提醒', '书弄丢了怎么赔', '登记本每一栏怎么填', '登记本写满以后']]]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+  });
+
   browserTest('打印时批注界面隐藏，版本信息保留', async (open) => {
     const page = await open(makePage().url);
     await page.emulateMedia({ media: 'print' });
