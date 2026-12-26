@@ -102,16 +102,17 @@ class InjectTest(RepoCase):
 
 
 class RememberedArgsTest(RepoCase):
-    def test_annotate_choice_is_remembered(self):
-        self.stamp()
-        self.assertNotIn("fpa-annotate-js", self.page.read_text(encoding="utf-8"))
-        self.assertIn("fpa-version-js", self.page.read_text(encoding="utf-8"))
-        self.stamp("--annotate")
+    def test_annotate_is_on_by_default_and_choice_is_remembered(self):
+        # 页面是给作者审的，不给开关也带批注。
         self.stamp()
         self.assertIn("fpa-annotate-js", self.page.read_text(encoding="utf-8"))
+        self.assertIn("fpa-version-js", self.page.read_text(encoding="utf-8"))
         self.stamp("--no-annotate")
         self.stamp()
         self.assertNotIn("fpa-annotate-js", self.page.read_text(encoding="utf-8"))
+        self.stamp("--annotate")
+        self.stamp()
+        self.assertIn("fpa-annotate-js", self.page.read_text(encoding="utf-8"))
 
     def test_docs_title_notes_are_remembered(self):
         self.stamp("--doc", DOC, "--title", "自定标题", "--notes", self.docs / "round.review-notes.md")
@@ -130,11 +131,12 @@ class RememberedArgsTest(RepoCase):
         self.assertEqual(self.revisions()[-1]["changed"], ["页面"])
 
     def test_remove_forgets_args_but_keeps_history(self):
-        self.stamp("--doc", DOC, "--annotate")
+        self.stamp("--doc", DOC, "--no-annotate")
         self.stamp("--remove")
         self.assertEqual(len(self.revisions()), 1)
         self.stamp()
-        self.assertFalse(self.data()["args"]["annotate"])
+        # 关掉批注的选择也被忘掉，回到缺省。
+        self.assertTrue(self.data()["args"]["annotate"])
         self.assertEqual(self.data()["docs"], [])
 
 

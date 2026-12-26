@@ -4,11 +4,14 @@
 用法：
   stamp-page.py <page.html> [--doc "<标签>=<源文件路径>" ...] [--event "<这次为什么出页>"]
                 [--annotate | --no-annotate] [--notes <意见文件路径>] [--title <标题>]
+  stamp-page.py <page.html> --begin
   stamp-page.py <page.html> --remove
 
 登记版本（总是做）：页面内容、源文件内容、已落盘意见数、处置数，任一样和上一条记录不同，
 就往页面同目录的 <页名>.revisions.json 追加一条。都没变就不追加，只刷新注入段。
-加批注（可选）：带 --annotate 才有。首次不带就没有，之后不带则沿用上次的选择。
+记用量：--begin 只把开始时间记进 <页名>.revisions.json，不登记，不改页面；页面可以还没写。
+下次追加记录时算出用时和 token，写进那条记录的 work，并清掉开始时间。token 只在 Claude Code 里取得到。
+加批注：缺省就有。--no-annotate 关掉，之后不带开关则沿用上次的选择。
 
 注入的内容放在页面 </body> 之前，用一对标记注释包住，全部内联。再跑一次是替换。
 不带 --doc / --notes / --title / --annotate 时沿用上次的参数。参数记在注入的数据块里；
@@ -22,6 +25,7 @@ stdout 第一行：页面：<绝对路径>
 退出码：0 成功 | 2 页面或源文件缺失、附属文件读不了、写入失败 | 64 用法错误（含页面带 CSP meta）
 """
 import argparse
+import glob
 import hashlib
 import html
 import json
@@ -30,7 +34,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -483,6 +487,111 @@ def version_texts(record, docs):
     return {"page": page_text, "docs": "原文：" + docs_text, "all": page_text + "\u3000原文：" + docs_text}
 
 
+# ── 用时和 token ────────────────────────────────────────────────────────────
+
+# 记录里的字段名 → 会话记录里 message.usage 的字段名。
+TOKEN_FIELDS = {"output": "output_tokens", "cache_read": "cache_read_input_tokens",
+                "cache_write": "cache_creation_input_tokens", "input": "input_tokens"}
+
+
+class NoTokens(Exception):
+    """取不到 token，内容是写进 tokens_note 的原因。"""
+
+
+def parse_moment(stamp):
+    """ISO 8601 → 带时区的时间。Python 3.9 的 fromisoformat 不认结尾的 Z。"""
+    return datetime.fromisoformat(re.sub(r"Z$", "+00:00", stamp)).astimezone()
+
+
+def transcript_files():
+    """当前 Claude Code 会话的记录文件：主会话在前，后面是子代理的。"""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if not session:
+        raise NoTokens("不在 Claude Code 里运行")
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+    # 会话号可能出现在不止一个项目目录下，项目目录用 * 匹配。
+    base = os.path.join(glob.escape(config), "projects", "*", glob.escape(session))
+    main_files = glob.glob(base + ".jsonl")
+    if not main_files:
+        # 只有子代理的记录时也算找不到：加出来的数会偏小，又看不出来。
+        raise NoTokens("找不到会话记录")
+    return main_files + glob.glob(os.path.join(base, "subagents", "*.jsonl"))
+
+
+def request_usage(line, start, end):
+    """会话记录的一行 → （请求 id, 各项 token）。不是这段时间内的模型请求就返回 None。"""
+    try:
+        row = json.loads(line)
+        if row["type"] != "assistant" or not start <= parse_moment(row["timestamp"]) <= end:
+            return None
+        message = row["message"]
+        if message.get("model") == "<synthetic>":
+            # Claude Code 自己写的占位消息（如报错提示），没有请求模型。
+            return None
+        usage = message["usage"]
+        return message["id"], {name: int(usage.get(field) or 0) for name, field in TOKEN_FIELDS.items()}
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+        # 坏行跳过。会话还在进行，最后一行可能只写了一半。
+        return None
+
+
+def count_tokens(start, end):
+    """返回（各项 token 之和, 请求数）。只取数字，不留会话里的文字。"""
+    requests = {}
+    for path in transcript_files():
+        with open(path, "rb") as fh:
+            for line in fh:
+                found = request_usage(line, start, end)
+                if found:
+                    # 同一次请求拆成多行，每行带同样的用量，按 id 只留一份。
+                    requests[found[0]] = found[1]
+    return {name: sum(usage[name] for usage in requests.values()) for name in TOKEN_FIELDS}, len(requests)
+
+
+def measure_work(started_at, end):
+    """这一版的用时和 token。没记开始时间，或记的时间读不出来，返回 None。"""
+    try:
+        start = parse_moment(started_at)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    work = {"started_at": started_at, "elapsed_seconds": max(0, int((end - start).total_seconds())),
+            "tokens": None, "requests": None}
+    try:
+        work["tokens"], work["requests"] = count_tokens(start, end)
+    except NoTokens as reason:
+        work["tokens_note"] = str(reason)
+    except Exception as exc:
+        # 用量只是附带信息，出什么错都不能挡住登记。
+        work["tokens_note"] = "读会话记录出错：%s" % type(exc).__name__
+    return work
+
+
+def number_text(number):
+    """一万以上写成 6.3 万，整万不带 .0。"""
+    if number < 10000:
+        return str(number)
+    return re.sub(r"\.0$", "", "%.1f" % (number / 10000)) + " 万"
+
+
+def duration_text(seconds):
+    hours, minutes = seconds // 3600, seconds // 60 % 60
+    text = "%d 小时 " % hours if hours else ""
+    if seconds >= 60:
+        text += "%d 分 " % minutes
+    return text + "%d 秒" % (seconds % 60)
+
+
+def work_text(work):
+    """stdout 和页尾用同一句话。"""
+    text = "用时 " + duration_text(work["elapsed_seconds"])
+    tokens = work["tokens"]
+    if tokens is None:
+        return "%s，没取到 token：%s" % (text, work["tokens_note"])
+    return "%s，输出 %s token，读入 %s token（%d 次请求）" % (
+        text, number_text(tokens["output"]),
+        number_text(tokens["cache_read"] + tokens["cache_write"] + tokens["input"]), work["requests"])
+
+
 # ── 拼注入段 ────────────────────────────────────────────────────────────────
 
 def json_for_script(value):
@@ -512,7 +621,10 @@ def footer_html(text, revisions):
             detail = "首次登记"
         else:
             detail = "变了：" + "、".join(str(c) for c in record["changed"])
-        items.append("<li>%s<br>%s</li>" % (html.escape(head), html.escape(detail)))
+        lines = [head, detail]
+        if record.get("work"):
+            lines.append(work_text(record["work"]))
+        items.append("<li>%s</li>" % "<br>".join(html.escape(line) for line in lines))
     return ('<div class="fpa-version" id="fpa-version" data-no-annotate>\n'
             '<p class="fpa-version-line">%s</p>\n'
             '<details class="fpa-log"><summary>修改日志</summary>\n<ul>\n%s\n</ul></details>\n</div>'
@@ -663,12 +775,21 @@ def build_parser():
     p.add_argument("--doc", action="append", default=[], metavar="标签=路径",
                    help="页面对应的源文件，可重复；给了就替换上次的整份清单")
     p.add_argument("--event", help="这次为什么出页，写进修改日志")
-    p.add_argument("--annotate", dest="annotate", action="store_true", default=None, help="加批注，之后沿用")
+    p.add_argument("--annotate", dest="annotate", action="store_true", default=None, help="加批注（缺省），之后沿用")
     p.add_argument("--no-annotate", dest="annotate", action="store_false", default=None, help="关掉批注，之后沿用")
     p.add_argument("--notes", help="意见文件路径，须在页面同目录、以 .review-notes.md 结尾")
     p.add_argument("--title", help="意见文本里用的标题，缺省取页面的 <title>")
+    p.add_argument("--begin", action="store_true", help="只记开始时间，不登记，不改页面")
     p.add_argument("--remove", action="store_true", help="移除注入段")
     return p
+
+
+def begin(page):
+    """把现在记成这一版的开始时间，返回这个时间。还没有修改日志就建一份没有版本的。"""
+    log = load_log(page) or {"v": LOG_V, "tool": "figure-page", "page": page.name, "args": None, "revisions": []}
+    started_at = now_text()
+    write_atomic(revisions_path(page), encode_log(dict(log, started_at=started_at)))
+    return started_at
 
 
 def remove(page, text):
@@ -700,7 +821,13 @@ def stamp(page, text, args):
     docs = number_docs(describe_docs(resolve_docs(args.doc, remembered_docs, root), root), log)
     notes_path, notes_name = choose_notes_path(args.notes, remembered.get("notes"), page)
     title_arg = args.title or remembered.get("title")
-    annotate = bool(remembered.get("annotate")) if args.annotate is None else args.annotate
+    # 页面是给作者审的，缺省带批注。显式给过开关就照开关，之后沿用。
+    if args.annotate is not None:
+        annotate = args.annotate
+    elif remembered.get("annotate") is not None:
+        annotate = bool(remembered["annotate"])
+    else:
+        annotate = True
     # 只记显式给过的参数；缺省值每次重新算。
     kept_args = {"annotate": annotate, "title": title_arg, "notes": notes_name}
 
@@ -715,11 +842,17 @@ def stamp(page, text, args):
     last = last_record(log)
     changed = describe_changes(last, page_sha256, docs, len(notes), len(dispositions))
     appended = last is None or bool(changed)
+    started_at = log.get("started_at") if log else None
+    work = None
     revisions = list(log["revisions"]) if log else []
     if appended:
-        revisions.append({"n": last["n"] + 1 if last else 1, "at": now_text(), "event": one_line(args.event or ""),
+        now = datetime.now(timezone.utc)
+        work = measure_work(started_at, now)
+        revisions.append({"n": last["n"] + 1 if last else 1, "at": iso_text(now), "event": one_line(args.event or ""),
                           "page_sha256": page_sha256, "docs": docs,
                           "notes": len(notes), "dispositions": len(dispositions), "changed": changed})
+        if work:
+            revisions[-1]["work"] = work
     record = revisions[-1]
     texts = version_texts(record, docs)
 
@@ -739,6 +872,9 @@ def stamp(page, text, args):
     }
     output = encode(insert_block(base, scanner, build_block(data, footer_html(texts["all"], revisions))))
     new_log = {"v": LOG_V, "tool": "figure-page", "page": page.name, "args": kept_args, "revisions": revisions}
+    if started_at and not appended:
+        # 这一版还没登记成，开始时间留给下一次。
+        new_log["started_at"] = started_at
     # 先日志后页面：日志写失败时页面不动；页面写失败时重跑不会多出一条记录。
     if new_log != log:
         write_atomic(revisions_path(page), encode_log(new_log))
@@ -751,6 +887,12 @@ def stamp(page, text, args):
                                             "，变了：" + "、".join(changed) if changed else ""))
     else:
         print("修改日志：%s（内容没变，未追加%s）" % (revisions_path(page), "，--event 没有记入" if args.event else ""))
+    if work:
+        print("用量：%s" % work_text(work))
+    elif started_at and not appended:
+        print("用量：这次没追加记录，开始时间 %s 留到下次" % started_at)
+    else:
+        print("用量：没记开始时间")
     if annotate:
         print("批注：有。意见文件：%s（%d 条意见，%d 条处置）" % (notes_path, len(notes), len(dispositions)))
     else:
@@ -764,10 +906,17 @@ def run(argv):
     if page.suffix.lower() not in PAGE_SUFFIXES:
         raise Failure(EXIT_USAGE, "页面要是 .html 文件：%s" % args.page, "核对路径")
     others = [args.event, args.annotate, args.notes, args.title]
-    if args.remove and (args.doc or any(value is not None for value in others)):
-        raise Failure(EXIT_USAGE, "--remove 不能和其他参数一起用", "去掉其他参数")
+    for name, given, other in (("--remove", args.remove, args.begin), ("--begin", args.begin, args.remove)):
+        if given and (other or args.doc or any(value is not None for value in others)):
+            raise Failure(EXIT_USAGE, "%s 不能和其他参数一起用" % name, "去掉其他参数")
     if "--annotate" in argv and "--no-annotate" in argv:
         raise Failure(EXIT_USAGE, "--annotate 和 --no-annotate 只能给一个", "去掉其中一个")
+    if args.begin:
+        # 不读页面：动手前就该记开始时间，那时页面可能还没写。
+        started_at = begin(page)
+        print("页面：%s" % page)
+        print("开始时间：%s（记在 %s）" % (started_at, revisions_path(page)))
+        return EXIT_OK
     text = read_page(page)
     return remove(page, text) if args.remove else stamp(page, text, args)
 

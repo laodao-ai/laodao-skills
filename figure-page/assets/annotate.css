@@ -1,5 +1,8 @@
 /* 同一份样式用在两处：正文高亮作用于页面；其余只作用于批注界面的 Shadow DOM，由 annotate.js 复制进去。 */
 
+/* 批注按钮固定在右下角。页尾下面留出它的高度，滚到底时按钮不盖住版本信息。 */
+#fpa-version.fpa-version { padding-bottom: 64px; }
+
 /* ── 正文高亮。用 CSS 自定义高亮，不往正文里插元素。颜色成对写，深色页面上也看得清 ── */
 @media screen {
   ::highlight(fpa-note) { background-color: #ffe58a; color: #1f2328; text-decoration: underline 2px #9a3412; }

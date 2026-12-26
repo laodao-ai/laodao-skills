@@ -1,5 +1,6 @@
 # figure-page 测试的公用部分：在系统临时目录里建仓、跑脚本。
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -27,10 +28,13 @@ PAGE = """<!DOCTYPE html>
 """
 
 
-def run_script(name, *args, cwd=None, stdin=None):
-    """跑一个脚本。按字节传 stdin，换行不被改写。"""
+def run_script(name, *args, cwd=None, stdin=None, env=None):
+    """跑一个脚本。按字节传 stdin，换行不被改写。env 是要加上的环境变量。"""
+    # 去掉会话号，测试才不会去读跑测试的人自己的会话记录。
+    full_env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
+    full_env.update(env or {})
     r = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=str(cwd) if cwd else None,
-                       input=(stdin or "").encode("utf-8"), capture_output=True, timeout=60)
+                       input=(stdin or "").encode("utf-8"), env=full_env, capture_output=True, timeout=60)
     return subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8"))
 
 
@@ -60,8 +64,8 @@ class RepoCase(unittest.TestCase):
         self.notes = self.docs / "page.review-notes.md"
         self.log = self.docs / "page.revisions.json"
 
-    def stamp(self, *args, code=0):
-        r = run_script("stamp-page.py", self.page, *args, cwd=self.repo)
+    def stamp(self, *args, code=0, env=None):
+        r = run_script("stamp-page.py", self.page, *args, cwd=self.repo, env=env)
         self.assertEqual(r.returncode, code, r.stdout + r.stderr)
         return r
 

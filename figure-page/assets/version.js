@@ -19,6 +19,9 @@
     if (!footer) return;
     if (/flex|grid/.test(getComputedStyle(document.body).display)) {
       (main || document.documentElement).appendChild(footer);
+      // 已经在正文的内容区里，不再自带左右内边距，文字才和正文左边对齐。
+      footer.style.paddingLeft = '0';
+      footer.style.paddingRight = '0';
       return;
     }
     if (!main) return;
@@ -27,6 +30,10 @@
       const gap = main.getBoundingClientRect().left - footer.getBoundingClientRect().left;
       footer.style.marginLeft = Math.max(0, gap) + 'px';
       footer.style.maxWidth = main.getBoundingClientRect().width + 'px';
+      // 正文靠内边距缩进时，页尾的文字也缩进同样多。
+      const pad = getComputedStyle(main);
+      footer.style.paddingLeft = pad.paddingLeft;
+      footer.style.paddingRight = pad.paddingRight;
     }
     align();
     window.addEventListener('resize', align);

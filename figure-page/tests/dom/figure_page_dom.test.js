@@ -337,9 +337,9 @@ function script(name, args, cwd, input) {
     assert.equal(await page.evaluate(() => window.pageKeys), undefined);
   });
 
-  browserTest('版本信息：三种填充、页尾、不加批注也有', async (open) => {
+  browserTest('版本信息：三种填充、页尾、关掉批注也有', async (open) => {
     const points = '<i data-fp-version="page">x</i><i data-fp-version="docs">x</i><i data-fp-version="">x</i><i data-fp-version="别的">x</i>';
-    const page = await open(makePage([], (html) => html.replace('<h1>', points + '<h1>')).url);
+    const page = await open(makePage(['--no-annotate'], (html) => html.replace('<h1>', points + '<h1>')).url);
     const [pageText, docsText, all, other] = await page.locator('i[data-fp-version]').allTextContents();
     assert.match(pageText, /^页面第 1 版 · \d{4}-\d\d-\d\d \d\d:\d\d$/);
     assert.match(docsText, /^原文：方案 第 1 版 · \d{4}-\d\d-\d\d \d\d:\d\d（plan\.md）$/);

@@ -194,7 +194,7 @@ def check_version(page, base, data, report):
         log = None
     else:
         if stamp.last_record(log) is None:
-            report.hint("revisions", None, "没登记版本：没有 %s" % stamp.revisions_path(page).name)
+            report.hint("revisions", None, "没登记版本：%s 里没有记录" % stamp.revisions_path(page).name)
     last = stamp.last_record(log)
     if last is not None and hashlib.sha256(base.encode("utf-8")).hexdigest() != last["page_sha256"]:
         report.problem("page-changed", None, "页面改过但没重新登记版本：最后登记的是第 %d 版（%s）"

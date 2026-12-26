@@ -26,7 +26,7 @@
 | 文档转换 | docx2md | Word 转 Markdown |
 | 文档转换 | pdf2md | PDF 转 Markdown |
 | 文档转换 | xlsx2md | Excel 转 CSV |
-| 文档审阅 | figure-page | 把文档做成给作者审阅的单文件 HTML 图示页，登记原文和页面的版本，可选加划选批注 |
+| 文档审阅 | figure-page | 把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注 |
 | 元工具 | laodao-upgrade | 升级并同步配置 laodao-skills |
 | 元工具 | matt-pocock-upgrade | 管理 Matt Pocock skills 的源码、安装副本、备份及 Claude 符号链接 |
 | 元工具 | claude-upgrade | 绕过官方脚本下载并安装 Claude Code 原生二进制 |
