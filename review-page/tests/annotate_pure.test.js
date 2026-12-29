@@ -70,7 +70,7 @@ const COPY = { title: '方案', pagePath: 'docs/a.html', notesPath: 'docs/a.revi
 test('buildCopyText：全文格式', () => {
   const lines = P.buildCopyText(COPY).split('\n');
   assert.deepEqual(lines.slice(0, 15), [
-    '请用 figure-page 处理：先把下面全文原样追加到 `docs/a.review-notes.md`（不存在则新建），再逐条处理这些意见。',
+    '请用 review-page 处理：先把下面全文原样追加到 `docs/a.review-notes.md`（不存在则新建），再逐条处理这些意见。',
     '', '# 评审意见 · 方案', '', '页面：`docs/a.html`', '版本：页面第 2 版', '复制于：2026-01-02 03:04:05',
     '', '## 2. plan.md#一 › 目标', '', '> 第一行', '> 第二行', '', '\\# 不是标题', '改短',
   ]);

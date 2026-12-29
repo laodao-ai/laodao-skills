@@ -1,4 +1,4 @@
 interface:
   display_name: "做审阅图示页"
   short_description: "把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注"
-  default_prompt: "使用 $figure-page 把这份 Markdown 做成图示页。"
+  default_prompt: "使用 $review-page 把这份 Markdown 做成图示页。"

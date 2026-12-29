@@ -1,4 +1,4 @@
-// figure-page 新写的脚本：填 data-fp-version，摆好页尾版本信息。由 stamp-page.py 注入，不管加没加批注都有。
+// review-page 新写的脚本：填 data-fp-version，摆好页尾版本信息。由 stamp-page.py 注入，不管加没加批注都有。
 (function () {
   'use strict';
 

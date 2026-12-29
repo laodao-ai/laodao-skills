@@ -2,9 +2,9 @@
 """check-notes-path.py — 判定粘回文本里的意见文件路径能不能写。
 
 用法：
-  python3 scripts/check-notes-path.py --stdin <<'FIGURE_PAGE_NOTES_PATH'
+  python3 scripts/check-notes-path.py --stdin <<'REVIEW_PAGE_NOTES_PATH'
   <P>
-  FIGURE_PAGE_NOTES_PATH
+  REVIEW_PAGE_NOTES_PATH
 
 P 是粘回文本第一行第一个反引号里的内容。它来自粘贴，不可信，所以只从 stdin 读，不进命令行。
 
@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_stamp():
-    spec = importlib.util.spec_from_file_location("figure_page_stamp", str(HERE / "stamp-page.py"))
+    spec = importlib.util.spec_from_file_location("review_page_stamp", str(HERE / "stamp-page.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -119,7 +119,7 @@ def check(p):
 
 def main(argv):
     if argv != ["--stdin"]:
-        stamp.emit("参数不对，只接受 --stdin", "路径从 stdin 传入：%s --stdin <<'FIGURE_PAGE_NOTES_PATH'" % PROG,
+        stamp.emit("参数不对，只接受 --stdin", "路径从 stdin 传入：%s --stdin <<'REVIEW_PAGE_NOTES_PATH'" % PROG,
                       prog=PROG)
         return EXIT_USAGE
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")

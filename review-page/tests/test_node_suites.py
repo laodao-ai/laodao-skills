@@ -13,7 +13,7 @@ NODE = shutil.which("node")
 @unittest.skipIf(NODE is None, "没有 node，JS 测试没有跑")
 class NodeSuites(unittest.TestCase):
     def run_node(self, path):
-        env = dict(os.environ, FIGURE_PAGE_PYTHON=sys.executable)
+        env = dict(os.environ, REVIEW_PAGE_PYTHON=sys.executable)
         r = subprocess.run([NODE, "--test", str(path)], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=600, env=env)
         self.assertEqual(r.returncode, 0, r.stdout[-6000:] + r.stderr[-2000:])
@@ -28,7 +28,7 @@ class NodeSuites(unittest.TestCase):
                                cwd=str(dom), capture_output=True, timeout=120)
         if probe.returncode != 0:
             self.skipTest("Playwright 或它的 Chromium 不可用，真浏览器测试没有跑。装法见 tests/dom/package.json，或设 NODE_PATH")
-        self.run_node(dom / "figure_page_dom.test.js")
+        self.run_node(dom / "review_page_dom.test.js")
 
 
 if __name__ == "__main__":

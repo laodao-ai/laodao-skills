@@ -53,7 +53,7 @@ SCHEME_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.\-]*:")
 
 def load_stamp():
     path = Path(__file__).resolve().parent / "stamp-page.py"
-    spec = importlib.util.spec_from_file_location("figure_page_stamp", str(path))
+    spec = importlib.util.spec_from_file_location("review_page_stamp", str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

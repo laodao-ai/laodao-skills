@@ -14,7 +14,7 @@
 加批注：缺省就有。--no-annotate 关掉，之后不带开关则沿用上次的选择。
 导出 PDF：缺省就有，--no-pdf 关掉，选择同样会沿用。登记完用本机的 Chrome、Edge 或 Chromium
 写出页面同目录的 <页名>.pdf。没有浏览器、页面样式里没有 @page、导出失败时提示一句，登记照样成功。
-同名的 PDF 不是上次导出的那份时不覆盖。环境变量 FIGURE_PAGE_CHROME 可以指定浏览器程序的路径。
+同名的 PDF 不是上次导出的那份时不覆盖。环境变量 REVIEW_PAGE_CHROME 可以指定浏览器程序的路径。
 
 注入的内容放在页面 </body> 之前，用一对标记注释包住，全部内联。再跑一次是替换。
 不带 --doc / --notes / --title / --annotate / --pdf 时沿用上次的参数。参数记在注入的数据块里；
@@ -58,6 +58,7 @@ PDF_SUFFIX = ".pdf"
 PDF_TIMEOUT = 60
 PAGE_SUFFIXES = (".html", ".htm")
 
+# 这个 Skill 原名 figure-page。注入标记和数据里的 tool 值沿用旧名，改了就认不出已有的页面和修改日志。
 START_MARK = "figure-page:start"
 END_MARK = "figure-page:end"
 DATA_ID = "fpa-data"
@@ -614,7 +615,7 @@ def read_asset(name):
     try:
         return path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise Failure(EXIT_FAIL, "Skill 自带的文件读不了：%s（%s）" % (path, exc), "重新安装 figure-page")
+        raise Failure(EXIT_FAIL, "Skill 自带的文件读不了：%s（%s）" % (path, exc), "重新安装 review-page")
 
 
 def footer_html(text, revisions):
@@ -673,7 +674,7 @@ def write_atomic(path, data):
     try:
         # mkstemp 建的文件只有自己能读，所以新文件明确给 0644。
         mode = os.stat(target).st_mode & 0o777 if os.path.exists(target) else 0o644
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".figure-page-", suffix=".tmp")
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".review-page-", suffix=".tmp")
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
         os.chmod(tmp, mode)
@@ -703,8 +704,8 @@ def encode_log(log):
 # ── 导出 PDF ────────────────────────────────────────────────────────────────
 
 def find_browser():
-    """本机能导出 PDF 的浏览器程序，找不到返回 None。指定了 FIGURE_PAGE_CHROME 就只认它。"""
-    chosen = os.environ.get("FIGURE_PAGE_CHROME")
+    """本机能导出 PDF 的浏览器程序，找不到返回 None。指定了 REVIEW_PAGE_CHROME 就只认它。"""
+    chosen = os.environ.get("REVIEW_PAGE_CHROME")
     if chosen:
         return chosen if os.path.isfile(chosen) else None
     paths = []
@@ -730,7 +731,7 @@ def find_browser():
 def make_pdf(page, browser):
     """用浏览器把页面打印成 PDF，返回文件内容。"""
     # 用单独的用户目录：和作者正开着的浏览器互不影响，也不带进扩展。
-    work_dir = tempfile.mkdtemp(prefix="figure-page-pdf-")
+    work_dir = tempfile.mkdtemp(prefix="review-page-pdf-")
     out = Path(work_dir) / "out.pdf"
     fix = "在浏览器里打开页面，点「导出 PDF」"
     try:
@@ -768,7 +769,7 @@ def export_pdf(page, base, log):
     browser = find_browser()
     if browser is None:
         raise Failure(EXIT_FAIL, "没找到 Chrome、Edge 或 Chromium，没有导出 PDF" + stale,
-                      "用 FIGURE_PAGE_CHROME 指定浏览器程序，或在页面上点「导出 PDF」")
+                      "用 REVIEW_PAGE_CHROME 指定浏览器程序，或在页面上点「导出 PDF」")
     try:
         data = make_pdf(page, browser)
     except Failure as failure:

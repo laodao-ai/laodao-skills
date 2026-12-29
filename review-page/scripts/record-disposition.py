@@ -2,10 +2,10 @@
 """record-disposition.py — 把一批意见的处置追加进意见文件。
 
 用法（路径和处置都来自粘贴或模型，经 stdin 传入，不进命令行）：
-  python3 scripts/record-disposition.py --stdin <<'FIGURE_PAGE_DISPOSITION'
+  python3 scripts/record-disposition.py --stdin <<'REVIEW_PAGE_DISPOSITION'
   docs/plan.review-notes.md
   {"page":"plan.html","dispositions":[{"id":"9f2c4e1a0b7d3c55","action":"采纳","detail":"已改第二节"}]}
-  FIGURE_PAGE_DISPOSITION
+  REVIEW_PAGE_DISPOSITION
 
 第 1 行是意见文件路径，写法和判定同 check-notes-path.py。其余行是一个 JSON 对象：
   page          页面文件名
@@ -45,7 +45,7 @@ def load_sibling(filename, name):
     return module
 
 
-checker = load_sibling("check-notes-path.py", "figure_page_check_notes_path")
+checker = load_sibling("check-notes-path.py", "review_page_check_notes_path")
 stamp = checker.stamp
 
 
@@ -110,7 +110,7 @@ def check_items(items, legal_ids):
 
 def run(argv):
     if argv != ["--stdin"]:
-        return fail("参数不对，只接受 --stdin", "内容从 stdin 传入：%s --stdin <<'FIGURE_PAGE_DISPOSITION'" % PROG,
+        return fail("参数不对，只接受 --stdin", "内容从 stdin 传入：%s --stdin <<'REVIEW_PAGE_DISPOSITION'" % PROG,
                     EXIT_USAGE)
     raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     path, payload, error = parse_payload(raw)

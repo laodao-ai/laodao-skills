@@ -5,11 +5,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, NamedTuple, Sequence
+
+
+NAME = "laodao-skills"
+OWNER = "laodao-ai"
 
 
 class UpgradeError(RuntimeError):
@@ -35,24 +40,26 @@ Runner = Callable[[Sequence[str], Path, bool, bool], subprocess.CompletedProcess
 
 
 def _is_checkout(path: Path) -> bool:
-    return (path / ".git").exists() and (path / "setup.sh").is_file()
+    """有 .git 和 setup.sh 的项目很多，所以再认本 skill 自己的目录，和 setup.sh 的判据一致。
+
+    认错会对别的项目跑 fetch、merge 和它的 setup.sh。
+    """
+    return (
+        (path / ".git").exists()
+        and (path / "setup.sh").is_file()
+        and (path / "laodao-upgrade" / "SKILL.md").is_file()
+    )
 
 
-def _ancestors(path: Path):
-    current = path.resolve()
-    if current.is_file():
-        current = current.parent
-    yield current
-    yield from current.parents
+def _fixed_checkout(home: Path | None = None) -> Path:
+    return (home or Path.home()).resolve() / ".skills" / NAME
 
 
-def find_repo(
-    explicit_repo: Path | str | None = None,
-    *,
-    home: Path | None = None,
-    cwd: Path | None = None,
-) -> Path:
-    """Locate a laodao-skills checkout without guessing a writable destination."""
+def find_repo(explicit_repo: Path | str | None = None, *, home: Path | None = None) -> Path:
+    """只按固定位置和脚本自身的位置找仓库，不看当前目录：用户常在别的项目里运行升级。
+
+    这里只定位，远端由 upgrade_repo 核对。
+    """
     if explicit_repo is not None:
         candidate = Path(explicit_repo).expanduser().resolve()
         if not _is_checkout(candidate):
@@ -60,34 +67,56 @@ def find_repo(
         return candidate
 
     user_home = (home or Path.home()).resolve()
-    working_dir = (cwd or Path.cwd()).resolve()
-    script_checkout = Path(__file__).resolve().parents[2]
-
-    candidates = []
-    candidates.extend(_ancestors(working_dir))
-    candidates.extend(
-        [
-            user_home / ".skills" / "laodao-skills",
-            user_home / ".claude" / "skills" / "laodao-skills",
-            user_home / ".agents" / "skills" / "laodao-skills",
-            user_home / ".codex" / "skills" / "laodao-skills",  # legacy install root
-            script_checkout,
-        ]
+    candidates = (
+        _fixed_checkout(home),
+        Path(__file__).resolve().parents[2],
+        # 旧版 README 让人装在这里，现在的 README 写明不用搬。
+        # Windows 上装的是拷贝，从脚本位置推不出仓库，所以单独列出。
+        user_home / ".claude" / "skills" / NAME,
     )
-
-    seen = set()
-    for raw_candidate in candidates:
-        candidate = raw_candidate.resolve()
-        if candidate in seen:
-            continue
-        seen.add(candidate)
+    for candidate in candidates:
         if _is_checkout(candidate):
-            return candidate
+            return candidate.resolve()
 
     raise UpgradeError(
-        "找不到 laodao-skills 源码仓库。请使用 --repo 指定仓库，"
-        "或先克隆到 ~/.skills/laodao-skills。"
+        "找不到 laodao-skills 源码仓库。装在别处就用 --repo 指定。\n" + _clone_hint()
     )
+
+
+def _clone_hint(rejected: Path | None = None) -> str:
+    """给出 clone 命令。固定目录被占用时 clone 会失败，要先说明移走。"""
+    fixed = _fixed_checkout()
+    hint = (
+        "还没有公开仓的 clone，就先装：\n"
+        f"  git clone https://github.com/{OWNER}/{NAME}.git ~/.skills/{NAME}\n"
+        f"  bash ~/.skills/{NAME}/setup.sh"
+    )
+    if fixed.exists() and (fixed.resolve() == rejected or not _is_checkout(fixed)):
+        hint = f"固定目录 ~/.skills/{NAME} 已被占用，先把它移到别处。\n" + hint
+    return hint
+
+
+def _origin_is(url: str, name: str) -> bool:
+    # 公开仓名是开发仓名的前缀，所以锚在串尾，不能只看是否包含。
+    return re.search(rf"[/:]{OWNER}/{re.escape(name)}(\.git)?/?$", url) is not None
+
+
+def _check_origin(repo: Path, runner: Runner) -> None:
+    """origin 不是公开仓就停下，避免对开发仓或别的项目执行 fetch 和 setup.sh。"""
+    # 不用 git remote get-url：它会套用用户的 insteadOf 改写，读不到原值。
+    # 没有 origin 时 --default 返回空串，不当成命令失败。
+    url = _capture(
+        runner, ("git", "config", "--get", "--default", "", "remote.origin.url"), repo
+    )
+    if _origin_is(url, NAME):
+        return
+    if _origin_is(url, f"{NAME}-dev"):
+        reason = f"这是开发仓，升级只针对公开仓 {OWNER}/{NAME}"
+    else:
+        reason = f"origin 不是公开仓 {OWNER}/{NAME}"
+    # 地址里可能带用户名和令牌，不打印出来。
+    shown = re.sub(r"//[^/]*@", "//", url) or "没有 origin"
+    raise UpgradeError(f"{reason}，已停止：{repo}\n远端地址：{shown}\n{_clone_hint(repo)}")
 
 
 def run_command(
@@ -147,6 +176,7 @@ def upgrade_repo(
     repo_path = Path(repo).resolve()
     if not _is_checkout(repo_path):
         raise UpgradeError(f"不是有效的 laodao-skills 仓库：{repo_path}")
+    _check_origin(repo_path, runner)
 
     dirty = _capture(runner, ("git", "status", "--porcelain"), repo_path)
     if dirty:
@@ -160,7 +190,14 @@ def upgrade_repo(
 
     # --tags 必需：指名分支的 fetch 不会带回新发布的版本 tag，
     # 升级后 git describe 会停在上一版（如 v2.0.0-1-gxxxx 而非 v2.0.1）。
-    runner(("git", "fetch", "origin", "main", "--tags"), repo_path, False, True)
+    try:
+        runner(("git", "fetch", "origin", "main", "--tags"), repo_path, False, True)
+    except CommandError as exc:
+        raise UpgradeError(
+            f"{exc}\n"
+            "若上面的 git 输出里有 would clobber existing tag，说明本地有同名 tag 和远端指向不同。"
+            f"确认本地那个不需要后删掉再重跑：git -C {repo_path} tag -d <tag 名>"
+        ) from exc
     before = _capture(runner, ("git", "rev-parse", "HEAD"), repo_path)
     remote = _capture(runner, ("git", "rev-parse", "origin/main"), repo_path)
 
@@ -184,7 +221,7 @@ def upgrade_repo(
 def _read_version(repo: Path) -> str:
     """Return `git describe --tags --always --dirty` for repo, or "unknown".
 
-    Called outside main()'s try/except (main:202), so it MUST swallow every
+    Called outside main()'s try/except, so it MUST swallow every
     failure itself: non-zero exit, and OSError when git is not on PATH.
     """
     try:

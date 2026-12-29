@@ -1,4 +1,4 @@
-# figure-page 新写的测试。
+# review-page 新写的测试。
 """new-page.py 的行为，以及用它起头的 assets/sample.html。"""
 import json
 import sys

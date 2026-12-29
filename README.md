@@ -26,7 +26,7 @@
 | 文档转换 | docx2md | Word 转 Markdown |
 | 文档转换 | pdf2md | PDF 转 Markdown |
 | 文档转换 | xlsx2md | Excel 转 CSV |
-| 文档审阅 | figure-page | 把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注，并导出 PDF |
+| 文档审阅 | review-page | 把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注，并导出 PDF |
 | 元工具 | laodao-upgrade | 升级并同步配置 laodao-skills |
 | 元工具 | matt-pocock-upgrade | 管理 Matt Pocock skills 的源码、安装副本、备份及 Claude 符号链接 |
 | 元工具 | claude-upgrade | 绕过官方脚本下载并安装 Claude Code 原生二进制 |
@@ -38,11 +38,12 @@
 ## 安装
 
 ```bash
-cd ~/.claude/skills
-git clone https://github.com/laodao-ai/laodao-skills.git
-cd laodao-skills
+git clone https://github.com/laodao-ai/laodao-skills.git ~/.skills/laodao-skills
+cd ~/.skills/laodao-skills
 bash setup.sh
 ```
+
+以前装在 `~/.claude/skills/laodao-skills` 的不用搬，`/laodao-upgrade` 照样能找到；手动更新时换成那个路径。
 
 ## 更新
 
@@ -61,7 +62,7 @@ $laodao-upgrade
 或手动更新：
 
 ```bash
-cd ~/.claude/skills/laodao-skills
+cd ~/.skills/laodao-skills
 git pull
 bash setup.sh
 ```

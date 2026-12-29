@@ -1,6 +1,6 @@
 'use strict';
 // 用 stamp-page.py 产出真实页面，在浏览器里以 file:// 打开。不访问网络。
-// 运行：node --test figure-page/tests/dom/figure_page_dom.test.js
+// 运行：node --test review-page/tests/dom/review_page_dom.test.js
 // 找不到 Playwright 或浏览器起不来时跳过并说明。可用 NODE_PATH 指向别处已装的 node_modules。
 
 const { describe, test, before, after } = require('node:test');
@@ -13,10 +13,10 @@ const { pathToFileURL } = require('node:url');
 
 const SKILL = path.resolve(__dirname, '..', '..');
 const FIXTURES = path.join(SKILL, 'tests', 'fixtures');
-const PYTHON = process.env.FIGURE_PAGE_PYTHON || 'python3';
+const PYTHON = process.env.REVIEW_PAGE_PYTHON || 'python3';
 
-// 缺省 Chromium；设 FIGURE_PAGE_BROWSER=webkit 或 firefox 可换。
-const BROWSER = process.env.FIGURE_PAGE_BROWSER || 'chromium';
+// 缺省 Chromium；设 REVIEW_PAGE_BROWSER=webkit 或 firefox 可换。
+const BROWSER = process.env.REVIEW_PAGE_BROWSER || 'chromium';
 let browserType = null;
 let skip = false;
 try { browserType = require('playwright')[BROWSER]; } catch (e) {
@@ -25,15 +25,15 @@ try { browserType = require('playwright')[BROWSER]; } catch (e) {
 
 function script(name, args, cwd, input) {
   // 指向不存在的浏览器：这里不测登记时导出 PDF，不必每次都起一个浏览器。
-  const env = { ...process.env, FIGURE_PAGE_CHROME: path.join(__dirname, 'no-such-browser') };
+  const env = { ...process.env, REVIEW_PAGE_CHROME: path.join(__dirname, 'no-such-browser') };
   return execFileSync(PYTHON, [path.join(SKILL, 'scripts', name), ...args], { cwd, input, env, encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] });
 }
 
 // 要跳过时登记成 test 而不是 describe：整组跳过在汇总里显示「skipped 0」，看不出没跑。
-(skip ? test : describe)('figure-page 真浏览器', { skip }, () => {
+(skip ? test : describe)('review-page 真浏览器', { skip }, () => {
   let browser, tmp, launchError = null;
   before(async () => {
-    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'figure-page-dom-')));
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'review-page-dom-')));
     try {
       browser = await browserType.launch();
       console.log('浏览器：' + BROWSER + ' ' + browser.version());
@@ -132,7 +132,7 @@ function script(name, args, cwd, input) {
     await openDrawer(page);
     const text = await copy(page);
     const lines = text.split('\n');
-    assert.equal(lines[0], '请用 figure-page 处理：先把下面全文原样追加到 `garden.review-notes.md`（不存在则新建），再逐条处理这些意见。');
+    assert.equal(lines[0], '请用 review-page 处理：先把下面全文原样追加到 `garden.review-notes.md`（不存在则新建），再逐条处理这些意见。');
     assert.match(lines[5], /^版本：页面第 1 版 · .+　原文：方案 第 1 版 · .+（plan\.md）$/);
     assert.ok(lines.includes('## 1. plan.md#一、目标 › 目标'));
     const json = jsonOf(text);
@@ -145,7 +145,7 @@ function script(name, args, cwd, input) {
       comment: '改成四个月', inFigure: false });
     const target = script('check-notes-path.py', ['--stdin'], p.repo, /`([^`]+)`/.exec(lines[0])[1]).trim();
     assert.equal(target, p.notes);
-    if (process.env.FIGURE_PAGE_SHOW_SAMPLE) console.log(text);
+    if (process.env.REVIEW_PAGE_SHOW_SAMPLE) console.log(text);
     // 复制过的不再算进「复制意见」，「复制全部」仍然有。
     assert.ok(await page.locator('.fpa-copy').isDisabled());
     assert.equal(jsonOf(await copy(page, '.fpa-copy-all')).notes.length, 1);
@@ -270,7 +270,7 @@ function script(name, args, cwd, input) {
     await openDrawer(page);
     await page.locator('.fpa-copy').click();
     await page.locator('.fpa-copy-status', { hasText: '自动复制失败' }).waitFor();
-    assert.match(await page.locator('.fpa-copy-text').inputValue(), /^请用 figure-page 处理/);
+    assert.match(await page.locator('.fpa-copy-text').inputValue(), /^请用 review-page 处理/);
     await page.getByRole('button', { name: '标记为已复制' }).click();
     assert.equal(await page.locator('.fpa-notice').count(), 1);
   });

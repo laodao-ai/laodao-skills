@@ -1,4 +1,4 @@
-# figure-page 测试的公用部分：在系统临时目录里建仓、跑脚本。
+# review-page 测试的公用部分：在系统临时目录里建仓、跑脚本。
 import json
 import os
 import shutil
@@ -34,7 +34,7 @@ def run_script(name, *args, cwd=None, stdin=None, env=None):
     # 去掉会话号，测试才不会去读跑测试的人自己的会话记录。
     full_env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
     # 指向不存在的浏览器，登记时就不会真的去导出 PDF。要测导出的用例自己覆盖这一项。
-    full_env["FIGURE_PAGE_CHROME"] = NO_BROWSER
+    full_env["REVIEW_PAGE_CHROME"] = NO_BROWSER
     full_env.update(env or {})
     r = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=str(cwd) if cwd else None,
                        input=(stdin or "").encode("utf-8"), env=full_env, capture_output=True, timeout=60)
@@ -54,7 +54,7 @@ class RepoCase(unittest.TestCase):
     """每个用例一个临时 git 仓：docs/page.html 和 docs/plan.md。"""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="figure-page-test-")).resolve()
+        self.tmp = Path(tempfile.mkdtemp(prefix="review-page-test-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.repo = self.tmp / "repo"
         self.docs = self.repo / "docs"

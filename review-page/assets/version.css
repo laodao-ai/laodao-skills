@@ -1,4 +1,4 @@
-/* figure-page 新写的样式：页尾版本信息。由 stamp-page.py 注入，不管加没加批注都有。 */
+/* review-page 新写的样式：页尾版本信息。由 stamp-page.py 注入，不管加没加批注都有。 */
 /* 先退回浏览器默认样式，页面给 p、ul、details 写的规则才不会改到这里。字体和颜色仍随页面。 */
 .fpa-version, .fpa-version * { all: revert; }
 .fpa-version {

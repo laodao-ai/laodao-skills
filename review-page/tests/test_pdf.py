@@ -30,7 +30,7 @@ sys.exit(3 if mode == "crash" else 0)
 
 def load_stamp():
     sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location("figure_page_stamp", str(SCRIPTS / "stamp-page.py"))
+    spec = importlib.util.spec_from_file_location("review_page_stamp", str(SCRIPTS / "stamp-page.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -48,7 +48,7 @@ class ExportTest(RepoCase):
         self.browser.chmod(0o755)
 
     def export(self, *args, mode="ok"):
-        return self.stamp(*args, env={"FIGURE_PAGE_CHROME": str(self.browser), "FAKE_CALLS": str(self.calls), "FAKE_MODE": mode})
+        return self.stamp(*args, env={"REVIEW_PAGE_CHROME": str(self.browser), "FAKE_CALLS": str(self.calls), "FAKE_MODE": mode})
 
     def call_count(self):
         return len(self.calls.read_text(encoding="utf-8").splitlines()) if self.calls.exists() else 0
@@ -140,7 +140,7 @@ class ExportTest(RepoCase):
 class NoBrowserTest(RepoCase):
     def test_missing_browser_is_only_a_notice(self):
         self.page.write_text(PRINTABLE, encoding="utf-8")
-        r = self.stamp(env={"FIGURE_PAGE_CHROME": NO_BROWSER})
+        r = self.stamp(env={"REVIEW_PAGE_CHROME": NO_BROWSER})
         self.assertIn("PDF：没生成", r.stdout.splitlines())
         self.assertIn("没找到", r.stderr)
         self.assertEqual(len(self.revisions()), 1)
@@ -157,7 +157,7 @@ class RealBrowserTest(RepoCase):
         run_script("new-page.py", page, "--title", "新页")
         text = page.read_text(encoding="utf-8")
         page.write_text(text.replace("</main>", "<header><h1>甲</h1></header><section><h2>乙</h2></section></main>"), encoding="utf-8")
-        r = run_script("stamp-page.py", page, env={"FIGURE_PAGE_CHROME": browser})
+        r = run_script("stamp-page.py", page, env={"REVIEW_PAGE_CHROME": browser})
         self.assertIn("PDF：%s" % (folder / "方案 图示.pdf"), r.stdout.splitlines(), r.stderr)
         self.assertTrue((folder / "方案 图示.pdf").read_bytes().startswith(b"%PDF-"))
 

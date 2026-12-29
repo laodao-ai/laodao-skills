@@ -4,8 +4,9 @@
 公开仓的内容改由发布快照重建，与旧历史没有共同祖先。已有安装继续用 `/laodao-upgrade`
 只会报「本地 main 与 origin/main 已分叉」——升级脚本无法跨越这条断层，只能靠本文档手动迁移一次。
 
-下面命令以 README 安装步骤的默认 checkout 位置 `~/.claude/skills/laodao-skills` 为例；
-如果你当初 clone 到了别的目录，把命令里的路径换成你自己的实际位置。
+下面第 1、2 步以旧版 README 的安装位置 `~/.claude/skills/laodao-skills` 为例；
+如果你当初 clone 到了别的目录，把这两步里的路径换成你自己的实际位置。
+新的 checkout 放在 `~/.skills/laodao-skills`，和现在的 README 一致。
 
 ## 迁移步骤
 
@@ -48,17 +49,17 @@
    mv laodao-skills "laodao-skills.bak-$(date +%Y%m%d%H%M%S)"
    ```
 
-3. 重新 clone 到原来的位置：
+3. 重新 clone 到新位置：
 
    ```bash
-   git clone https://github.com/laodao-ai/laodao-skills.git ~/.claude/skills/laodao-skills
+   git clone https://github.com/laodao-ai/laodao-skills.git ~/.skills/laodao-skills
    ```
 
 4. 运行 setup，把 `~/.claude/skills`、`~/.agents/skills` 下的链接指向新 checkout
    （并清理仍留在 `~/.codex/skills` 的本仓旧安装项）：
 
    ```bash
-   cd ~/.claude/skills/laodao-skills
+   cd ~/.skills/laodao-skills
    bash setup.sh
    ```
 

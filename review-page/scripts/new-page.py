@@ -44,7 +44,7 @@ TEMPLATE = """<!DOCTYPE html>
 
 def load_stamp():
     path = Path(__file__).resolve().parent / "stamp-page.py"
-    spec = importlib.util.spec_from_file_location("figure_page_stamp", str(path))
+    spec = importlib.util.spec_from_file_location("review_page_stamp", str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -64,7 +64,7 @@ def read_asset(name):
     try:
         return (stamp.ASSET_DIR / name).read_text(encoding="utf-8")
     except OSError as exc:
-        raise stamp.Failure(EXIT_FAIL, "读不了 %s（%s）" % (name, exc), "重新安装 figure-page")
+        raise stamp.Failure(EXIT_FAIL, "读不了 %s（%s）" % (name, exc), "重新安装 review-page")
 
 
 def run(argv):

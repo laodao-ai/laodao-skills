@@ -1,9 +1,9 @@
 ---
-name: figure-page
-description: 把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注，并导出 PDF。用户要「图示页」、要把文档「做成方便 review 的页面」时用；粘回文本第一行是「请用 figure-page 处理：」时也用。
+name: review-page
+description: 把文档做成给作者审阅的单文件 HTML 图示页，带左侧目录、版本记录和划选批注，并导出 PDF。用户要「图示页」、要把文档「做成方便 review 的页面」时用；粘回文本第一行是「请用 review-page 处理：」或旧名「请用 figure-page 处理：」时也用。
 ---
 
-# figure-page
+# review-page
 
 把一份或几份 Markdown 做成一页图文并茂的 HTML，给作者审阅。
 
@@ -83,7 +83,7 @@ python3 <skill-dir>/scripts/stamp-page.py <page.html> \
 登记时缺省在页面旁边导出 `<页名>.pdf`，给没有这个页面的人当完整报告读。
 
 - A4 竖版，每节另起一页，折叠区全部展开，不带目录、批注和修改日志。每次登记都重新导出，和页面同一版。
-- 用本机的 Chrome、Edge 或 Chromium。装在别处时，用环境变量 `FIGURE_PAGE_CHROME` 给出程序路径。
+- 用本机的 Chrome、Edge 或 Chromium。装在别处时，用环境变量 `REVIEW_PAGE_CHROME` 给出程序路径。
 - 打印「PDF：没生成」时，登记仍然成功，原因在 stderr。把原因告诉作者，不要自行安装浏览器。
 - 已有的同名 PDF 不是上次导出的那份时，不覆盖。
 - 页面上的按钮按文件名打开同目录的 PDF。只把页面发给别人，按钮会打不开，要连 PDF 一起发。
@@ -100,7 +100,7 @@ python3 <skill-dir>/scripts/stamp-page.py <page.html> \
 - 带 `data-no-annotate` 的元素不接受批注。
 - `--no-annotate` 关掉批注，`--annotate` 再打开。
 
-粘回文本第一行是「请用 figure-page 处理：」时，读 [`references/handle-notes.md`](references/handle-notes.md) 照做。
+粘回文本第一行是「请用 review-page 处理：」或旧名「请用 figure-page 处理：」时，读 [`references/handle-notes.md`](references/handle-notes.md) 照做。
 
 ## 检查
 

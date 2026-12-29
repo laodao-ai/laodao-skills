@@ -123,7 +123,7 @@
   // args = {title, pagePath, notesPath, versionText, version, copiedAt, notes}
   function buildCopyText(args) {
     const parts = [
-      '请用 figure-page 处理：先把下面全文原样追加到 `' + args.notesPath + '`（不存在则新建），再逐条处理这些意见。',
+      '请用 review-page 处理：先把下面全文原样追加到 `' + args.notesPath + '`（不存在则新建），再逐条处理这些意见。',
       '',
       '# 评审意见 · ' + oneLine(args.title),
       '',
@@ -230,6 +230,7 @@
     // ── 数据和状态 ────────────────────────────────────────────────────────────
     const root = document.querySelector('main') || document.body;
     const data = parseData(document.getElementById('fpa-data').textContent);
+    // 沿用旧名 figure-page：改了键，已有页面上还没复制的意见就找不回来。
     const storeKey = 'figure-page:' + location.pathname;
     const saved = data ? data.saved : [];
     const state = { next: 1, notes: [] };   // 暂存的意见，存 localStorage

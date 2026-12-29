@@ -1,0 +1,8 @@
+{
+  "name": "review-page-dom-tests",
+  "private": true,
+  "description": "review-page 注入段的真浏览器冒烟测试。Playwright 只用于测试。",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test review_page_dom.test.js" },
+  "devDependencies": { "playwright": "1.64.1" }
+}

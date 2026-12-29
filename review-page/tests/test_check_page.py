@@ -1,4 +1,4 @@
-# figure-page 新写的测试。
+# review-page 新写的测试。
 """check-page.py 的行为。只经命令行测。"""
 import json
 import sys
