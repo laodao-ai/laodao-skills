@@ -61,8 +61,8 @@ main > footer { margin-top: 120px; padding: 28px 0 72px; border-top: 2px solid v
 
 /* 左侧常驻目录，窄屏时不显示。 */
 .toc { display: none; }
-.toc-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 16px 4px 10px 16px; background: #fff; }
-.toc-head b { font-size: 16px; font-weight: 600; }
+.toc-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 4px 10px 16px; background: #fff; }
+.toc-head b { flex-basis: 100%; font-size: 16px; font-weight: 600; }
 /* 目录里的一节，和它下面的内容小标题。只有当前节展开小标题。 */
 .toc-list, .toc-subs { list-style: none; padding: 0; }
 .toc-list a { display: flex; gap: 8px; padding: 5px 10px 5px 13px; border-left: 3px solid transparent; font-size: 15px; line-height: 1.5; color: var(--ink); text-decoration: none; }
@@ -75,11 +75,13 @@ main > footer { margin-top: 120px; padding: 28px 0 72px; border-top: 2px solid v
 .toc-list > .current > a { border-left-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
 .toc-list > .current > .toc-subs { display: block; }
 .toc-list .toc-subs a[aria-current] { color: var(--blue-text); font-weight: 600; }
-/* 「细节全部展开 / 收起」按钮。 */
-.toggle-details { padding: 4px 10px; background: #fff; border: 1px solid var(--line); border-radius: 6px; color: var(--blue-text); font: inherit; font-size: 14px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
-.toggle-details:hover { background: var(--blue-soft); }
-/* 窄屏的顶部条：左边是收起的目录和当前节名，右边是展开按钮。 */
-.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 4%; background: #fff; border-bottom: 1px solid var(--rule); }
+/* 「细节全部展开 / 收起」和「导出 PDF」按钮。 */
+.toggle-details, .export-pdf { padding: 4px 10px; background: #fff; border: 1px solid var(--line); border-radius: 6px; color: var(--blue-text); font: inherit; font-size: 14px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.toggle-details:hover, .export-pdf:hover { background: var(--blue-soft); }
+/* 左侧目录窄，两个按钮收紧一点才排得进一行。 */
+.toc-head button { padding: 4px 7px; }
+/* 窄屏的顶部条：左边是收起的目录和当前节名，右边是两个按钮。 */
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 4%; background: #fff; border-bottom: 1px solid var(--rule); }
 .topbar details { flex: 1; min-width: 0; }
 .topbar summary { overflow: hidden; font-size: 16px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
 .topbar-section { margin-left: 14px; font-size: 15px; font-weight: 400; color: var(--muted); }
@@ -269,6 +271,38 @@ td:first-child { min-width: 7.5em; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* ── 打印和导出 PDF ── */
+
+/* 登记脚本看到 @page 才导出 PDF。换成自己的样式时，要 PDF 就保留这一段。 */
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  /* 缩到八成，正文宽约 880，图里的字和间距才放得下。 */
+  /* 两边留 4 像素，列表的圆点和图的外框才不会被纸边切掉。 */
+  /* 要写上 .with-toc：Safari 打印时按屏幕宽度判断，不写就还是左右两列，正文被挤进目录那一列。 */
+  body, .with-toc { display: block; max-width: none; margin: 0; padding: 0 4px; zoom: .8; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .toc, .topbar { display: none; }
+  main, .with-toc main { width: auto; margin: 0; }
+  .hero { padding-top: 0; }
+  /* 每节另起一页。 */
+  main > section { margin-top: 0; padding-top: 0; border-top: 0; break-before: page; }
+  main > footer { margin-top: 40px; padding: 20px 0 0; }
+  /* 纸上不能横向滚动，图和表格缩到纸宽以内。 */
+  .scroll { overflow: visible; }
+  .scroll > * { min-width: 0 !important; max-width: 100%; }
+  .scroll > svg, .scroll > img { height: auto; }
+  /* 图、节点和表格的一行不拆到两页，标题不单独留在页末。 */
+  figure, .node, .columns > div, .tally, tr { break-inside: avoid; }
+  h1, h2, h3, h4, .section-head, figcaption, .more > p, .more summary { break-after: avoid; }
+  /* 导语和列表的一条不拆开；表格和列表不把头一行或末一行单独留在一页。 */
+  .lead, li { break-inside: avoid; }
+  thead, tbody > tr:first-child, li:first-child { break-after: avoid; }
+  tbody > tr:last-child, li:last-child { break-before: avoid; }
+  /* 引出表格、列表或代码的那句话，跟着后面的内容走。 */
+  p:has(+ .scroll, + table, + ul, + ol, + pre) { break-after: avoid; }
+  /* 页尾的版本信息跟正文左边对齐。它的外边距是脚本按屏幕宽度写在元素上的。 */
+  .fpa-version { margin-left: 0 !important; max-width: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+}
 </style>
 </head>
 <body>
@@ -391,7 +425,7 @@ td:first-child { min-width: 7.5em; font-weight: 600; }
 <footer><p>这一页是组件样例。真实的页面在这里写明以哪份原文为准。</p></footer>
 </main>
 <script>
-// 目录、当前节高亮、细节全部展开 / 收起。不跑脚本时正文照常可读，只是没有目录。
+// 目录、当前节高亮、细节全部展开 / 收起、导出 PDF。不跑脚本时正文照常可读，只是没有目录。
 (function () {
   'use strict';
 
@@ -489,14 +523,47 @@ td:first-child { min-width: 7.5em; font-weight: 600; }
     return button;
   }
 
+  // 登记脚本在页面旁边生成过 PDF，就打开那一份。文件名在它注入的数据里，没生成时没有这一项。
+  function pdfName() {
+    try { return JSON.parse(document.getElementById('fpa-data').textContent).pdf; } catch (e) { return null; }
+  }
+
+  // 没有生成好的，才打开浏览器的打印窗口，在里面选「存储为 PDF」。版式在样式的 @media print 里。
+  function buildExport() {
+    const button = element('button', 'export-pdf', '导出 PDF');
+    button.type = 'button';
+    button.addEventListener('click', function () {
+      const name = pdfName();
+      if (name) window.open(encodeURIComponent(name), '_blank');
+      else window.print();
+    });
+    return button;
+  }
+
+  const details = Array.from(main.querySelectorAll('details'));
+
+  // 纸上点不开折叠区，打印前全部展开，打印完把原来收起的收回去。
+  // 从浏览器菜单打印、登记脚本导出时也走这里。
+  let unfolded = [];
+  window.addEventListener('beforeprint', function () {
+    details.forEach(function (el) {
+      if (el.open) return;
+      el.open = true;
+      unfolded.push(el);
+    });
+  });
+  window.addEventListener('afterprint', function () {
+    unfolded.forEach(function (el) { el.open = false; });
+    unfolded = [];
+  });
+
   const sections = readSections();
   if (!sections.length) return;
-  const details = Array.from(main.querySelectorAll('details'));
 
   // 宽屏的左侧目录和窄屏的顶部条各有一份目录，由样式决定显示哪一份。
   const side = element('aside', 'toc');
   const sideHead = element('div', 'toc-head');
-  sideHead.append(element('b', '', '目录'), buildToggle(details));
+  sideHead.append(element('b', '', '目录'), buildToggle(details), buildExport());
   side.append(sideHead, buildNav(sections));
 
   const bar = element('div', 'topbar');
@@ -505,7 +572,7 @@ td:first-child { min-width: 7.5em; font-weight: 600; }
   const barSection = element('span', 'topbar-section');
   summary.appendChild(barSection);
   menu.append(summary, buildNav(sections));
-  bar.append(menu, buildToggle(details));
+  bar.append(menu, buildToggle(details), buildExport());
 
   // 目录重复正文的标题，不让批注落在上面。
   [side, bar].forEach(function (el) { el.setAttribute('data-no-annotate', ''); });

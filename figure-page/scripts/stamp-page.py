@@ -3,7 +3,7 @@
 
 用法：
   stamp-page.py <page.html> [--doc "<标签>=<源文件路径>" ...] [--event "<这次为什么出页>"]
-                [--annotate | --no-annotate] [--notes <意见文件路径>] [--title <标题>]
+                [--annotate | --no-annotate] [--pdf | --no-pdf] [--notes <意见文件路径>] [--title <标题>]
   stamp-page.py <page.html> --begin
   stamp-page.py <page.html> --remove
 
@@ -12,13 +12,17 @@
 记用量：--begin 只把开始时间记进 <页名>.revisions.json，不登记，不改页面；页面可以还没写。
 下次追加记录时算出用时和 token，写进那条记录的 work，并清掉开始时间。token 只在 Claude Code 里取得到。
 加批注：缺省就有。--no-annotate 关掉，之后不带开关则沿用上次的选择。
+导出 PDF：缺省就有，--no-pdf 关掉，选择同样会沿用。登记完用本机的 Chrome、Edge 或 Chromium
+写出页面同目录的 <页名>.pdf。没有浏览器、页面样式里没有 @page、导出失败时提示一句，登记照样成功。
+同名的 PDF 不是上次导出的那份时不覆盖。环境变量 FIGURE_PAGE_CHROME 可以指定浏览器程序的路径。
 
 注入的内容放在页面 </body> 之前，用一对标记注释包住，全部内联。再跑一次是替换。
-不带 --doc / --notes / --title / --annotate 时沿用上次的参数。参数记在注入的数据块里；
+不带 --doc / --notes / --title / --annotate / --pdf 时沿用上次的参数。参数记在注入的数据块里；
 整页重写后数据块没了，就用 <页名>.revisions.json 里留的那份。
 --remove 删掉注入段，页面回到注入前的字节。修改日志保留，记住的参数清掉。
 
-意见文件缺省是页面同目录的 <页名>.review-notes.md，处置也记在里面。附属文件只有这两个。
+意见文件缺省是页面同目录的 <页名>.review-notes.md，处置也记在里面。
+附属文件是意见文件、修改日志和 PDF。
 --notes 指定的文件必须在页面同目录，且以 .review-notes.md 结尾，否则粘回时过不了 check-notes-path.py。
 
 stdout 第一行：页面：<绝对路径>
@@ -31,6 +35,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,6 +54,8 @@ EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 2, 64
 ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 NOTES_SUFFIX = ".review-notes.md"
 REVISIONS_SUFFIX = ".revisions.json"
+PDF_SUFFIX = ".pdf"
+PDF_TIMEOUT = 60
 PAGE_SUFFIXES = (".html", ".htm")
 
 START_MARK = "figure-page:start"
@@ -693,6 +700,84 @@ def encode_log(log):
     return encode(json.dumps(log, ensure_ascii=False, indent=2) + "\n")
 
 
+# ── 导出 PDF ────────────────────────────────────────────────────────────────
+
+def find_browser():
+    """本机能导出 PDF 的浏览器程序，找不到返回 None。指定了 FIGURE_PAGE_CHROME 就只认它。"""
+    chosen = os.environ.get("FIGURE_PAGE_CHROME")
+    if chosen:
+        return chosen if os.path.isfile(chosen) else None
+    paths = []
+    if sys.platform == "darwin":
+        for name in ("Google Chrome", "Microsoft Edge", "Chromium"):
+            for folder in ("/Applications", os.path.expanduser("~/Applications")):
+                paths.append("%s/%s.app/Contents/MacOS/%s" % (folder, name, name))
+    elif os.name == "nt":
+        for tail in (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe"):
+            for variable in ("ProgramFiles", "ProgramFiles(x86)", "LocalAppData"):
+                if os.environ.get(variable):
+                    paths.append(os.path.join(os.environ[variable], tail))
+    for path in paths:
+        if os.path.isfile(path):
+            return path
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def make_pdf(page, browser):
+    """用浏览器把页面打印成 PDF，返回文件内容。"""
+    # 用单独的用户目录：和作者正开着的浏览器互不影响，也不带进扩展。
+    work_dir = tempfile.mkdtemp(prefix="figure-page-pdf-")
+    out = Path(work_dir) / "out.pdf"
+    fix = "在浏览器里打开页面，点「导出 PDF」"
+    try:
+        done = subprocess.run(
+            [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+             "--user-data-dir=" + os.path.join(work_dir, "profile"), "--no-pdf-header-footer",
+             "--generate-pdf-document-outline", "--print-to-pdf=" + str(out), page.as_uri()],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=PDF_TIMEOUT)
+        data = out.read_bytes() if out.exists() else b""
+    except subprocess.TimeoutExpired:
+        raise Failure(EXIT_FAIL, "浏览器 %d 秒没导出完 PDF" % PDF_TIMEOUT, fix)
+    except OSError as exc:
+        raise Failure(EXIT_FAIL, "浏览器跑不起来：%s（%s）" % (browser, exc), fix)
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+    if done.returncode != 0 or not data.startswith(b"%PDF-"):
+        raise Failure(EXIT_FAIL, "浏览器没导出 PDF（退出码 %d）" % done.returncode, fix)
+    return data
+
+
+def export_pdf(page, base, log):
+    """在页面旁边写出 PDF，返回它的路径。修改日志里记下内容的哈希，下次据此认出是不是自己写的。"""
+    target = page.parent / (page.stem + PDF_SUFFIX)
+    try:
+        current = hashlib.sha256(target.read_bytes()).hexdigest() if target.exists() else None
+    except OSError as exc:
+        raise Failure(EXIT_FAIL, "读不了 %s（%s）" % (target, exc), "移走它再重跑")
+    if current and current != log.get("pdf_sha256"):
+        raise Failure(EXIT_FAIL, "已有的 %s 不是上次导出的那份，没有覆盖" % target,
+                      "改名或移走它再重跑；不要 PDF 就加 --no-pdf")
+    stale = "。已有的 %s 还是以前导出的" % target.name if current else ""
+    if not re.search(r"@page\s*\{", base):
+        raise Failure(EXIT_FAIL, "页面样式里没有打印版式（@page），没有导出 PDF" + stale,
+                      "把 assets/template.css 和 template.js 换进页面；不要 PDF 就加 --no-pdf")
+    browser = find_browser()
+    if browser is None:
+        raise Failure(EXIT_FAIL, "没找到 Chrome、Edge 或 Chromium，没有导出 PDF" + stale,
+                      "用 FIGURE_PAGE_CHROME 指定浏览器程序，或在页面上点「导出 PDF」")
+    try:
+        data = make_pdf(page, browser)
+    except Failure as failure:
+        raise Failure(failure.code, failure.problem + stale, failure.fix)
+    write_atomic(target, data)
+    write_atomic(revisions_path(page), encode_log(dict(log, pdf_sha256=hashlib.sha256(data).hexdigest())))
+    return target
+
+
 # ── 参数 ────────────────────────────────────────────────────────────────────
 
 def parse_doc_args(raw_docs):
@@ -777,6 +862,8 @@ def build_parser():
     p.add_argument("--event", help="这次为什么出页，写进修改日志")
     p.add_argument("--annotate", dest="annotate", action="store_true", default=None, help="加批注（缺省），之后沿用")
     p.add_argument("--no-annotate", dest="annotate", action="store_false", default=None, help="关掉批注，之后沿用")
+    p.add_argument("--pdf", dest="pdf", action="store_true", default=None, help="登记完导出 PDF（缺省），之后沿用")
+    p.add_argument("--no-pdf", dest="pdf", action="store_false", default=None, help="不导出 PDF，之后沿用")
     p.add_argument("--notes", help="意见文件路径，须在页面同目录、以 .review-notes.md 结尾")
     p.add_argument("--title", help="意见文本里用的标题，缺省取页面的 <title>")
     p.add_argument("--begin", action="store_true", help="只记开始时间，不登记，不改页面")
@@ -828,8 +915,10 @@ def stamp(page, text, args):
         annotate = bool(remembered["annotate"])
     else:
         annotate = True
+    # 以前登记的页面没记过这一项，按缺省导出。
+    pdf = args.pdf if args.pdf is not None else remembered.get("pdf") is not False
     # 只记显式给过的参数；缺省值每次重新算。
-    kept_args = {"annotate": annotate, "title": title_arg, "notes": notes_name}
+    kept_args = {"annotate": annotate, "pdf": pdf, "title": title_arg, "notes": notes_name}
 
     page_ref, notes_ref = portable_path(page, root), portable_path(notes_path, root)
     if re.search(r"[`\r\n]", page_ref + notes_ref):
@@ -870,11 +959,17 @@ def stamp(page, text, args):
         "saved_notes": notes if annotate else [],
         "dispositions": dispositions if annotate else {},
     }
-    output = encode(insert_block(base, scanner, build_block(data, footer_html(texts["all"], revisions))))
+
+    def render(page_data):
+        return encode(insert_block(base, scanner, build_block(page_data, footer_html(texts["all"], revisions))))
+
+    output = render(data)
     new_log = {"v": LOG_V, "tool": "figure-page", "page": page.name, "args": kept_args, "revisions": revisions}
     if started_at and not appended:
         # 这一版还没登记成，开始时间留给下一次。
         new_log["started_at"] = started_at
+    if log and log.get("pdf_sha256"):
+        new_log["pdf_sha256"] = log["pdf_sha256"]
     # 先日志后页面：日志写失败时页面不动；页面写失败时重跑不会多出一条记录。
     if new_log != log:
         write_atomic(revisions_path(page), encode_log(new_log))
@@ -897,6 +992,18 @@ def stamp(page, text, args):
         print("批注：有。意见文件：%s（%d 条意见，%d 条处置）" % (notes_path, len(notes), len(dispositions)))
     else:
         print("批注：没有")
+    if not pdf:
+        print("PDF：不生成（--no-pdf）")
+        return EXIT_OK
+    try:
+        target = export_pdf(page, base, new_log)
+        # 导出成了才写进页面：页面上的按钮打开这个文件，不能指向旧的或不存在的。
+        write_atomic(page, render(dict(data, pdf=target.name)))
+        print("PDF：%s" % target)
+    except Failure as failure:
+        # 页面和版本已经登记好，只是缺 PDF，不算失败。
+        print("PDF：没生成")
+        warn(failure.problem, failure.fix)
     return EXIT_OK
 
 
@@ -905,12 +1012,13 @@ def run(argv):
     page = real_location(args.page)
     if page.suffix.lower() not in PAGE_SUFFIXES:
         raise Failure(EXIT_USAGE, "页面要是 .html 文件：%s" % args.page, "核对路径")
-    others = [args.event, args.annotate, args.notes, args.title]
+    others = [args.event, args.annotate, args.pdf, args.notes, args.title]
     for name, given, other in (("--remove", args.remove, args.begin), ("--begin", args.begin, args.remove)):
         if given and (other or args.doc or any(value is not None for value in others)):
             raise Failure(EXIT_USAGE, "%s 不能和其他参数一起用" % name, "去掉其他参数")
-    if "--annotate" in argv and "--no-annotate" in argv:
-        raise Failure(EXIT_USAGE, "--annotate 和 --no-annotate 只能给一个", "去掉其中一个")
+    for name in ("annotate", "pdf"):
+        if "--" + name in argv and "--no-" + name in argv:
+            raise Failure(EXIT_USAGE, "--%s 和 --no-%s 只能给一个" % (name, name), "去掉其中一个")
     if args.begin:
         # 不读页面：动手前就该记开始时间，那时页面可能还没写。
         started_at = begin(page)

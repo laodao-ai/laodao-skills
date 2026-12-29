@@ -12,3 +12,5 @@
 .fpa-version .fpa-log summary { cursor: pointer; }
 .fpa-version .fpa-log ul { margin: 4px 0 0; padding: 0 0 0 20px; }
 .fpa-version .fpa-log li { margin: 0 0 6px; }
+/* 纸上只留版本那一行，修改日志是给作者看的。 */
+@media print { .fpa-version .fpa-log { display: none; } }

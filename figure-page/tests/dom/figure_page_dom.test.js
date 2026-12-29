@@ -24,7 +24,9 @@ try { browserType = require('playwright')[BROWSER]; } catch (e) {
 }
 
 function script(name, args, cwd, input) {
-  return execFileSync(PYTHON, [path.join(SKILL, 'scripts', name), ...args], { cwd, input, encoding: 'utf-8' });
+  // 指向不存在的浏览器：这里不测登记时导出 PDF，不必每次都起一个浏览器。
+  const env = { ...process.env, FIGURE_PAGE_CHROME: path.join(__dirname, 'no-such-browser') };
+  return execFileSync(PYTHON, [path.join(SKILL, 'scripts', name), ...args], { cwd, input, env, encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] });
 }
 
 // 要跳过时登记成 test 而不是 describe：整组跳过在汇总里显示「skipped 0」，看不出没跑。
@@ -486,5 +488,79 @@ function script(name, args, cwd, input) {
     await page.emulateMedia({ media: 'print' });
     assert.ok(await page.locator('.fpa-toggle').isHidden());
     assert.ok(await page.locator('.fpa-version-line').isVisible());
+  });
+
+  // 登记过的样例页，加了比纸宽的图和折叠区里的折叠区。
+  function makeReport() {
+    const file = path.join(tmp, 'report' + (count += 1) + '.html');
+    const wide = '<figure><div class="scroll"><svg id="wide-svg" width="1600" height="200" viewBox="0 0 1600 200"></svg></div>' +
+      '<div class="scroll"><div id="wide-box" style="min-width:1500px">宽图</div></div></figure>' +
+      '<details id="outer"><summary>外</summary><details id="inner"><summary>里</summary><p>最里面</p></details></details>';
+    const html = fs.readFileSync(path.join(SKILL, 'assets', 'sample.html'), 'utf-8');
+    fs.writeFileSync(file, html.replace('</main>', () => '<section><h2>宽图</h2>' + wide + '</section></main>'));
+    script('stamp-page.py', [file], tmp);
+    return pathToFileURL(file).href;
+  }
+
+  browserTest('导出 PDF：打印时折叠区全部展开，打印完恢复原样', async (open) => {
+    const url = makeReport();
+    for (const [width, root] of [[1440, '.toc'], [390, '.topbar']]) {
+      const page = await open(url, { width, init: () => {
+        window.printed = [];
+        const states = () => [...document.querySelectorAll('main details:not(.fpa-log)')].map((el) => el.open);
+        window.states = states;
+        window.print = () => {
+          dispatchEvent(new Event('beforeprint'));
+          window.printed.push(states());
+          dispatchEvent(new Event('afterprint'));
+        };
+      } });
+      await page.evaluate(() => { document.querySelector('#outer').open = true; });
+      const before = await page.evaluate(() => window.states());
+      assert.ok(before.includes(true) && before.includes(false));
+      await page.locator(root + ' .export-pdf').click();
+      const printed = await page.evaluate(() => window.printed);
+      assert.equal(printed.length, 1);
+      assert.ok(printed[0].every(Boolean));
+      assert.deepEqual(await page.evaluate(() => window.states()), before);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width));
+    }
+  });
+
+  browserTest('打印版式：图不超出纸宽，只印正文和版本', async (open) => {
+    // A4 竖版去掉两边各 12 毫米，是 703 像素。
+    const page = await open(makeReport(), { width: 703 });
+    await page.emulateMedia({ media: 'print' });
+    for (const hidden of ['.toc', '.topbar', '.fpa-log', '.fpa-toggle']) {
+      assert.ok(await page.locator(hidden).first().isHidden(), hidden);
+    }
+    assert.ok(await page.locator('.fpa-version-line').isVisible());
+    const over = await page.evaluate(() => [...document.querySelectorAll('main *')]
+      .filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > innerWidth + 1)
+      .map((el) => el.id || el.className || el.tagName));
+    assert.deepEqual(over, []);
+  });
+
+  // Safari 打印时按屏幕宽度判断 min-width，左侧目录的两列布局不能留到纸上。
+  browserTest('打印版式：宽窗口里打印，正文也占满纸宽', async (open) => {
+    const page = await open(makeReport(), { width: 1440 });
+    await page.emulateMedia({ media: 'print' });
+    const width = await page.evaluate(() => document.querySelector('main').getBoundingClientRect().width);
+    assert.ok(width > 1400, String(width));
+  });
+
+  browserTest('导出 PDF：登记时生成过就打开那一份，不走打印', async (open) => {
+    const file = path.join(tmp, '报告 #1.html');
+    fs.copyFileSync(path.join(SKILL, 'assets', 'sample.html'), file);
+    script('stamp-page.py', [file], tmp);
+    const html = fs.readFileSync(file, 'utf-8');
+    fs.writeFileSync(file, html.replace('"tool":"figure-page"', () => '"tool":"figure-page","pdf":"报告 #1.pdf"'));
+    const page = await open(pathToFileURL(file).href, { width: 1440, init: () => {
+      window.calls = [];
+      window.print = () => window.calls.push('print');
+      window.open = (url) => window.calls.push(new URL(url, location.href).href);
+    } });
+    await page.locator('.toc .export-pdf').click();
+    assert.deepEqual(await page.evaluate(() => window.calls), [pathToFileURL(path.join(tmp, '报告 #1.pdf')).href]);
   });
 });

@@ -13,6 +13,7 @@ SCRIPTS = SKILL / "scripts"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 NOTE_ID = "00112233445566aa"
 OTHER_ID = "ffeeddccbbaa9988"
+NO_BROWSER = str(Path(__file__).resolve().parent / "no-such-browser")
 
 PAGE = """<!DOCTYPE html>
 <html lang="zh-CN">
@@ -32,6 +33,8 @@ def run_script(name, *args, cwd=None, stdin=None, env=None):
     """跑一个脚本。按字节传 stdin，换行不被改写。env 是要加上的环境变量。"""
     # 去掉会话号，测试才不会去读跑测试的人自己的会话记录。
     full_env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
+    # 指向不存在的浏览器，登记时就不会真的去导出 PDF。要测导出的用例自己覆盖这一项。
+    full_env["FIGURE_PAGE_CHROME"] = NO_BROWSER
     full_env.update(env or {})
     r = subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], cwd=str(cwd) if cwd else None,
                        input=(stdin or "").encode("utf-8"), env=full_env, capture_output=True, timeout=60)

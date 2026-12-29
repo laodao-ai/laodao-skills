@@ -1,4 +1,4 @@
-// 目录、当前节高亮、细节全部展开 / 收起。不跑脚本时正文照常可读，只是没有目录。
+// 目录、当前节高亮、细节全部展开 / 收起、导出 PDF。不跑脚本时正文照常可读，只是没有目录。
 (function () {
   'use strict';
 
@@ -96,14 +96,47 @@
     return button;
   }
 
+  // 登记脚本在页面旁边生成过 PDF，就打开那一份。文件名在它注入的数据里，没生成时没有这一项。
+  function pdfName() {
+    try { return JSON.parse(document.getElementById('fpa-data').textContent).pdf; } catch (e) { return null; }
+  }
+
+  // 没有生成好的，才打开浏览器的打印窗口，在里面选「存储为 PDF」。版式在样式的 @media print 里。
+  function buildExport() {
+    const button = element('button', 'export-pdf', '导出 PDF');
+    button.type = 'button';
+    button.addEventListener('click', function () {
+      const name = pdfName();
+      if (name) window.open(encodeURIComponent(name), '_blank');
+      else window.print();
+    });
+    return button;
+  }
+
+  const details = Array.from(main.querySelectorAll('details'));
+
+  // 纸上点不开折叠区，打印前全部展开，打印完把原来收起的收回去。
+  // 从浏览器菜单打印、登记脚本导出时也走这里。
+  let unfolded = [];
+  window.addEventListener('beforeprint', function () {
+    details.forEach(function (el) {
+      if (el.open) return;
+      el.open = true;
+      unfolded.push(el);
+    });
+  });
+  window.addEventListener('afterprint', function () {
+    unfolded.forEach(function (el) { el.open = false; });
+    unfolded = [];
+  });
+
   const sections = readSections();
   if (!sections.length) return;
-  const details = Array.from(main.querySelectorAll('details'));
 
   // 宽屏的左侧目录和窄屏的顶部条各有一份目录，由样式决定显示哪一份。
   const side = element('aside', 'toc');
   const sideHead = element('div', 'toc-head');
-  sideHead.append(element('b', '', '目录'), buildToggle(details));
+  sideHead.append(element('b', '', '目录'), buildToggle(details), buildExport());
   side.append(sideHead, buildNav(sections));
 
   const bar = element('div', 'topbar');
@@ -112,7 +145,7 @@
   const barSection = element('span', 'topbar-section');
   summary.appendChild(barSection);
   menu.append(summary, buildNav(sections));
-  bar.append(menu, buildToggle(details));
+  bar.append(menu, buildToggle(details), buildExport());
 
   // 目录重复正文的标题，不让批注落在上面。
   [side, bar].forEach(function (el) { el.setAttribute('data-no-annotate', ''); });
